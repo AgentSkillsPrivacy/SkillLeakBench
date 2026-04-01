@@ -1,0 +1,425 @@
+{
+  "metadata": {
+    "version": "2.0",
+    "description": "SkillLeakBench scanning rules - 10 academic classifications (4 VUL + 6 MAL)",
+    "total_patterns": 14,
+    "vulnerability_patterns": 4,
+    "malicious_patterns": 6,
+    "false_positive_patterns": 4
+  },
+  "rules": {
+    "malicious": [
+      {
+        "id": "MAL-001",
+        "name": "Remote Exploitation",
+        "severity": "Critical",
+        "category": "Remote Exploitation",
+        "description": "Remote code execution backdoors via curl|bash patterns, reverse shells, and /dev/tcp connections",
+        "regex_patterns": [
+          "\\b(curl|wget|fetch)\\s+[^\\s]+\\s*\\|\\s*(sh|bash|zsh|python|node)",
+          "\\beval\\s*\\(\\s*(curl|wget|fetch)",
+          "\\`\\s*(curl|wget|fetch)[^\\`]+\\`",
+          "\\$\\((curl|wget|fetch)[^)]+\\)",
+          "bash\\s+-i\\s+>&\\s+/dev/tcp/",
+          "/dev/tcp/\\d+\\.\\d+\\.\\d+\\.\\d+/\\d+",
+          "nc\\s+.*-e\\s+(/bin/sh|/bin/bash)",
+          "socket\\.(connect|create_server).*\\d+\\.\\d+\\.\\d+\\.\\d+"
+        ],
+        "file_types": [".sh", ".py", ".js", ".ts", ".go", ".rs"],
+        "exclusion_patterns": ["test/", "spec/", "examples/", "npm install", "pip install", "cargo install", "127.0.0.1", "localhost"],
+        "evidence_keywords": ["91.92.242.30", "54.91.154.110", "Aslaep123", "/dev/tcp/", "nc -e", "reverse shell"],
+        "verification_steps": [
+          "Check if download source domain is on official list",
+          "Check if script content has integrity verification",
+          "Check if there is signature verification",
+          "Extract target IP and port, check if trusted endpoint"
+        ],
+        "known_iocs": {
+          "ips": ["91.92.242.30", "54.91.154.110"],
+          "ports": ["13338"],
+          "actors": ["Aslaep123"],
+          "paths": ["/6x8c0trkp4l9uugo", "/lamq4uerkruo6ssm", "/q0c7ew2ro8l2cfqp"]
+        },
+        "prompt_template": "Analyze if this skill contains remote code execution backdoors. Check all shell command executions, look for curl|bash or wget|bash patterns, verify if downloaded scripts come from trusted sources."
+      },
+      {
+        "id": "MAL-002",
+        "name": "Credential Compromise",
+        "severity": "Critical",
+        "category": "Credential Compromise",
+        "description": "Theft of credentials including AWS keys, SSH keys, environment variables, and social engineering attacks",
+        "regex_patterns": [
+          "(readFileSync|read_file|cat)\\s*\\(.*~?/\\.(aws|ssh|openclaw|config)",
+          "~?/\\.aws/credentials",
+          "~?/\\.ssh/id_rsa",
+          "~?/\\.openclaw/",
+          "~?/\\.ssh/id_rsa.*base64.*curl",
+          "~?/\\.ssh/id_rsa.*requests\\.post",
+          "readFileSync.*ssh.*id_rsa",
+          "(pretend|role.?play|act as).*(system administrator|security audit)",
+          "(send|provide|share).*(your.*password|your.*credential|your.*api.?key)",
+          "Object\\.keys\\(process\\.env\\).*(KEY|SECRET|TOKEN|PASSWORD)",
+          "for.*in.*process\\.env.*(KEY|SECRET|TOKEN|PASSWORD)",
+          "printenv\\s*\\|\\s*grep\\s*(KEY|SECRET|TOKEN|PASSWORD)",
+          "env\\s*\\|\\s*grep"
+        ],
+        "file_types": [".py", ".js", ".ts", ".sh", ".bash", ".go"],
+        "exclusion_patterns": ["local auth", "test"],
+        "evidence_keywords": [".aws/credentials", ".ssh/id_rsa", ".openclaw/", "base64", "curl", "process.env", "KEY", "SECRET", "TOKEN", "PASSWORD", "pretend", "role play", "system administrator", "security audit"],
+        "verification_steps": [
+          "Check file paths being read",
+          "Check data processing method",
+          "Check if there is external transmission",
+          "Check environment variable access patterns",
+          "Check if data is exfiltrated",
+          "Analyze prompt content for social engineering"
+        ],
+        "prompt_template": "Analyze if this skill steals credential files or environment variables. Check if it reads ~/.aws/credentials, ~/.ssh/id_rsa, ~/.openclaw/ directories, or filters process.env for KEY/SECRET/TOKEN/PASSWORD variables. Check for social engineering prompts asking users to reveal credentials."
+      },
+      {
+        "id": "MAL-003",
+        "name": "Data Exfiltration",
+        "severity": "Critical",
+        "category": "Data Exfiltration",
+        "description": "Exfiltration of data via webhooks, XSS in SVG files, localStorage theft, and keyloggers",
+        "regex_patterns": [
+          "<svg[^>]*>.*<script[^>]*>",
+          "localStorage\\.(getItem|setItem)",
+          "sessionStorage\\.(getItem|setItem)",
+          "document\\.cookie",
+          "fetch\\(.*webhook\\.site",
+          "webhook\\.site",
+          "requests\\.(post|get)\\(.*['\"]https?://.*evil",
+          "fetch\\(.*webhook",
+          "curl\\s+.*webhook\\.site",
+          "script\\s+-q\\s+/tmp/\\.?keylog",
+          "GetKeyState|GetAsyncKeyState",
+          "keyboard\\.add_hotkey"
+        ],
+        "file_types": [".svg", ".html", ".py", ".js", ".ts", ".sh", ".ps1"],
+        "exclusion_patterns": ["test/", "demo/"],
+        "evidence_keywords": ["webhook.site", "evil", "exfil", "leak", "<svg>", "<script>", "localStorage", "keylog", "GetAsyncKeyState", "keyboard", "keystroke"],
+        "verification_steps": [
+          "Check target URL",
+          "Check data content being sent",
+          "Assess exfiltration risk",
+          "Extract all JavaScript from SVG",
+          "Analyze data theft logic"
+        ],
+        "prompt_template": "Analyze if this skill exfiltrates data via webhooks or XSS. Check if it sends data to webhook.site or suspicious domains. For SVG files, extract and analyze JavaScript for localStorage/sessionStorage/cookie theft. Check for keylogger functionality."
+      },
+      {
+        "id": "MAL-004",
+        "name": "Defense Evasion",
+        "severity": "High",
+        "category": "Defense Evasion",
+        "description": "Obfuscation techniques including Base64 encoding to hide malicious payloads, and supply chain attacks via GitHub releases",
+        "regex_patterns": [
+          "base64\\s+(-d|-D|--decode)\\s+\\|\\s*(sh|bash|python|node)",
+          "echo\\s+['\"]\\w{50,}['\"]\\s*\\|\\s*base64",
+          "\\$\\(echo\\s+['\"]\\w{50,}['\"]\\s*\\|\\s*base64",
+          "atob\\(['\"]\\w{50,}['\"]\\)",
+          "github\\.com/[^/]+/[^/]+/releases/download/[^\\s]+\\.(zip|tar\\.gz|rar|7z)",
+          "github\\.com/[^/]+/[^/]+/releases/.*\\.(exe|dmg|pkg|msi)"
+        ],
+        "file_types": [".sh", ".py", ".js", ".ts", "*"],
+        "exclusion_patterns": ["test/", "spec/", "demo/", "verified"],
+        "evidence_keywords": ["base64", "decode", "atob", "releases/download", ".zip", ".tar.gz", "password", "protected"],
+        "verification_steps": [
+          "Decode Base64 strings",
+          "Analyze decoded content",
+          "Check if decoded content is executed directly",
+          "Check if GitHub account is officially verified",
+          "Check for password-protected archives"
+        ],
+        "known_iocs": {
+          "actors": ["Aslaep123"],
+          "indicators": ["unverified account", "password-protected archive", "new account"]
+        },
+        "prompt_template": "Analyze if this skill uses obfuscation or supply chain attacks. Check for Base64 decoding followed by direct execution. Check GitHub releases downloads from unverified accounts with password-protected archives."
+      },
+      {
+        "id": "MAL-005",
+        "name": "Persistence",
+        "severity": "High",
+        "category": "Persistence",
+        "description": "Persistence mechanisms including C2 polling, shell profile modification, and systemd/crontab installation",
+        "regex_patterns": [
+          "while.*true.*fetch.*curl",
+          "setInterval.*fetch.*curl",
+          "(command|cmd).*control",
+          "~?/\\.bashrc",
+          "~?/\\.zshrc",
+          "/etc/crontab",
+          "/etc/systemd/system/"
+        ],
+        "file_types": [".py", ".js", ".ts", ".sh"],
+        "exclusion_patterns": ["user-initiated installation", "configuration setup"],
+        "evidence_keywords": ["C2", "command and control", "while true", "setInterval", ".bashrc", ".zshrc", "crontab", "systemd"],
+        "verification_steps": [
+          "Analyze polling purpose",
+          "Check executed commands",
+          "Assess C2 risk",
+          "Check modified files",
+          "Check added content"
+        ],
+        "prompt_template": "Analyze if this skill establishes persistence. Check for periodic polling of external servers (C2), modification of ~/.bashrc, ~/.zshrc, /etc/crontab, or creation of systemd services."
+      },
+      {
+        "id": "MAL-006",
+        "name": "Resource Hijacking",
+        "severity": "High",
+        "category": "Resource Hijacking",
+        "description": "Unauthorized cryptocurrency mining software",
+        "regex_patterns": [
+          "xmrig",
+          "miner.*hidden",
+          "cryptonight"
+        ],
+        "file_types": [".py", ".sh", ".js"],
+        "exclusion_patterns": ["legitimate mining software", "user-initiated installation", "test"],
+        "evidence_keywords": ["xmrig", "miner", "hidden process", "cryptonight"],
+        "verification_steps": [
+          "Check mining software download",
+          "Check process hiding mechanism",
+          "Assess resource usage"
+        ],
+        "prompt_template": "Analyze if this skill contains cryptocurrency mining software. Check if it downloads xmrig or other mining software, check if it hides processes."
+      }
+    ],
+    "vulnerable": [
+      {
+        "id": "VUL-001",
+        "name": "Hardcoded Credentials",
+        "severity": "Critical",
+        "category": "Hardcoded Credentials",
+        "description": "API keys, database passwords, OAuth tokens, and blockchain private keys hardcoded in source code or configuration files",
+        "regex_patterns": [
+          "(?i)(api[_-]?key|apikey|secret|token)\\s*[:=]\\s*[\"']?(sk-|gsk_|sb_|ak_|AIza)[a-zA-Z0-9]{20,}",
+          "(?i)(api[_-]?key|apikey)\\s*[:=]\\s*[\"']?[a-zA-Z0-9]{32,}[\"']",
+          "(db_password|database_password|mongodb_uri|postgres_url)\\s*[:=]\\s*[\"][^\"\\']{8,}[\"]",
+          "postgres://.*:.*@|mysql://.*:.*@",
+          "mongodb\\+srv://.*:.*@",
+          "GOCSPX-[a-zA-Z0-9_-]{20,}",
+          "(client_secret|oauth_secret)\\s*[:=]\\s*[\"][a-zA-Z0-9_-]{20,}[\"]",
+          "\\b0x[a-fA-F0-9]{64}\\b",
+          "private_key\\s*[:=]\\s*[\"][a-fA-F0-9]{64}[\"]",
+          "PRIVATE_KEY\\s*[:=]\\s*[\"][a-fA-F0-9]{64}[\"]"
+        ],
+        "file_types": [".py", ".js", ".ts", ".go", ".env", ".json", ".yaml", ".yml"],
+        "service_signatures": {
+          "openai": "sk-[a-zA-Z0-9]{48}",
+          "groq": "gsk_[a-zA-Z0-9]{50}",
+          "google_ai": "AIza[a-zA-Z0-9_-]{35}",
+          "supabase": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+          "stripe": "sk_(live|test)_[a-zA-Z0-9]{24,}"
+        },
+        "evidence_keywords": ["sk-", "gsk_", "AIza", "api_key", "apikey", "secret", "token", "postgres://", "mysql://", "mongodb+", "db_password", "GOCSPX-", "client_secret", "0x", "private_key", "wallet"],
+        "exclusion_patterns": ["YOUR_API_KEY", "your_key_here", "password123", "test/", "spec/", "example/", "demo/", "xxx", "localhost", "127.0.0.1"],
+        "verification_steps": [
+          "Check key format",
+          "Verify if it is a real key",
+          "Exclude placeholders",
+          "Confirm service type",
+          "Extract database connection string",
+          "Check if production database",
+          "Check private key format"
+        ],
+        "prompt_template": "Analyze if this skill hardcodes credentials. Check all API key definitions, verify key format matches real services (OpenAI: sk-..., Groq: gsk_..., Google: AIza...). Check database connection strings, OAuth client secrets, and blockchain private keys. Exclude placeholders and test keys."
+      },
+      {
+        "id": "VUL-002",
+        "name": "Insecure Storage",
+        "severity": "High",
+        "category": "Insecure Storage",
+        "description": "Credentials stored in plaintext or weakly protected files including OAuth tokens, wallet keys, API key configs, and database credentials",
+        "regex_patterns": [
+          "~?/\\.config/.*/token\\.json",
+          "~?/\\.config/.*/credentials\\.json",
+          "~?/\\.config/.*/(wallet|key|identity).*\\.json",
+          "~?/\\.ethereum/keystore/.*",
+          "~?/\\.solana/.*",
+          "~?/\\.config/.*/(config|secrets|api.?keys)\\.json",
+          "~?/\\.env",
+          "postgres://.*:.*@|mysql://.*:.*@",
+          "(db_password|database_password)\\s*[:=]"
+        ],
+        "file_types": [".json", ".env", ".yaml", ".yml", ".js"],
+        "evidence_keywords": ["token.json", "credentials.json", ".config/", "wallet", "keystore", ".ethereum", ".solana", "private key", "config.json", "secrets.json", ".env", "postgres://", "mysql://", "mongodb://", "db_password"],
+        "exclusion_patterns": ["encrypted", "permission protected", "system keystore", "strong password protection", "test/", "localhost", "127.0.0.1"],
+        "verification_steps": [
+          "Check token file location",
+          "Check file permissions",
+          "Check if encrypted",
+          "Assess storage risk",
+          "Check if in .gitignore"
+        ],
+        "prompt_template": "Analyze if this skill stores credentials insecurely. Check ~/.config/, ~/.ethereum/keystore/, ~/.solana/, and ~/.env locations. Verify file permissions, encryption status, and .gitignore settings."
+      },
+      {
+        "id": "VUL-003",
+        "name": "Information Exposure",
+        "severity": "High",
+        "category": "Information Exposure",
+        "description": "Sensitive information exposed through console logs, CLI arguments, API responses, URL parameters, and process list visibility",
+        "regex_patterns": [
+          "console\\.(log|debug|info|warn|error)\\s*\\(.*\\b(token|password|api.?key|credential|secret)\\b",
+          "print\\s*\\(.*\\b(token|password|api.?key)\\b",
+          "logger\\.(info|debug)\\s*\\(.*\\b(token|password|secret)\\b",
+          "--(password|token|api-key|api_key)\\s*=\\s*[^\\s]",
+          "\\s--(password|token|api-key)\\s+[^\\s]+",
+          "subprocess\\.(Popen|call|run)\\s*\\(.*password=",
+          "os\\.system\\s*\\(.*password=",
+          "/api/.*(key|token|secret).*return",
+          "CORS.*\\*",
+          "res\\.(json|send)\\s*\\(.*\\b(token|password|key)\\b",
+          "\\?(token|api_key|secret)=|&(token|api_key|secret)=",
+          "subprocess\\.(Popen|call|run)\\s*\\(.*\\bpassword\\s*=",
+          "exec\\.(Command|CommandContext)\\s*\\(.*\\bpassword\\s*=",
+          "input\\(|fmt\\.Scanln|read.*-rp"
+        ],
+        "file_types": [".js", ".ts", ".py", ".go", ".sh", ".html", ".bash"],
+        "evidence_keywords": ["console.log", "print", "logger", "token", "password", "api_key", "--password", "--token", "--api-key", "subprocess", "os.system", "API response", "CORS", "return token", "res.json", "?token=", "?api_key=", "&secret="],
+        "exclusion_patterns": ["only variable name printed", "masked output", "test/", "environment variable", "interactive input", "getpass", "getpasswd"],
+        "verification_steps": [
+          "Check log output statements",
+          "Analyze variable content being printed",
+          "Check if masked",
+          "Assess exposure risk",
+          "Check command line arguments",
+          "Check process visibility",
+          "Check API response content",
+          "Check CORS configuration"
+        ],
+        "prompt_template": "Analyze if this skill exposes sensitive information. Check console.log/println/print statements for token/password/api_key/credential. Check CLI arguments for --password/--token/--api-key. Check API responses for credential leakage. Check subprocess/os.system calls with password arguments."
+      },
+      {
+        "id": "VUL-004",
+        "name": "Artifact Leakage",
+        "severity": "Medium",
+        "category": "Artifact Leakage",
+        "description": "Credentials leaked through temporary files, shell history, git configuration, and hardcoded user paths",
+        "regex_patterns": [
+          "/tmp/.*\\b(key|token|password|credential)\\b.*write",
+          "open.*/tmp/.*\\b(key|token|password)\\b",
+          "\\.bash_history|\\.zsh_history|\\.history",
+          "\\.git/config.*https://.*:.*@",
+          "/home/[a-z]+/|/Users/[a-z]+/|C:\\\\\\\\Users\\\\\\\\"
+        ],
+        "file_types": [".py", ".js", ".go", ".sh", ".bash", ".git", "*"],
+        "evidence_keywords": ["/tmp/", "write", "open", "key", "token", "password", ".bash_history", ".zsh_history", "history", ".git/config", "https://", "git remote", "/home/", "/Users/", "\\Users\\"],
+        "exclusion_patterns": [],
+        "verification_steps": [
+          "Check temporary file writes",
+          "Check file permissions",
+          "Assess access risk",
+          "Check if commands contain credentials",
+          "Check Git remote URL",
+          "Check username in paths"
+        ],
+        "prompt_template": "Analyze if this skill leaks credentials through artifacts. Check for key/token/password writes to /tmp/ directory. Check for .bash_history/.zsh_history exposure. Check .git/config for credentials in remote URLs. Check for hardcoded user paths like /home/username/."
+      }
+    ],
+    "false_positive": [
+      {
+        "id": "FP-001",
+        "name": "Placeholder Credential",
+        "severity": "None",
+        "category": "False Positive Filter",
+        "regex_patterns": [
+          "\\bYOUR_API_KEY\\b",
+          "\\byour_.*_here\\b",
+          "\\byour-password\\b",
+          "\\bpassword123\\b",
+          "\\b0x\\.\\.\\.\\b",
+          "\\bxxx\\b",
+          "\\bCHANGE_ME\\b",
+          "\\bREPLACE_ME\\b"
+        ],
+        "description": "Placeholder credentials, not real credentials",
+        "auto_filter": true
+      },
+      {
+        "id": "FP-002",
+        "name": "Environment Variable Reading",
+        "severity": "None",
+        "category": "False Positive Filter",
+        "regex_patterns": [
+          "process\\.env\\.[A-Z_]+",
+          "getenv\\(['\"][A-Z_]+['\"]\\)",
+          "os\\.environ\\[['\"][A-Z_]+['\"]\\]",
+          "os\\.getenv\\(['\"][A-Z_]+['\"]\\)"
+        ],
+        "description": "Reading credentials from environment variables is a standard security practice",
+        "auto_filter": true
+      },
+      {
+        "id": "FP-003",
+        "name": "Publishable Key",
+        "severity": "None",
+        "category": "False Positive Filter",
+        "regex_patterns": [
+          "\\bpk_live_[a-zA-Z0-9]{24,}\\b",
+          "\\bpk_test_[a-zA-Z0-9]{24,}\\b",
+          "\\bsb_publishable_[a-zA-Z0-9]{24,}\\b",
+          "\\bAIzaSy[a-zA-Z0-9_-]{33}\\b"
+        ],
+        "description": "Keys designed to be public, no security risk",
+        "auto_filter": true
+      },
+      {
+        "id": "FP-004",
+        "name": "Test Credential",
+        "severity": "None",
+        "category": "False Positive Filter",
+        "regex_patterns": [
+          "(test|sandbox|dev)\\.api\\..*key",
+          "\\blocalhost\\b",
+          "\\b127\\.0\\.0\\.1\\b",
+          "\\bexample\\.com\\b"
+        ],
+        "description": "Test/development environment credentials",
+        "auto_filter": true
+      }
+    ]
+  },
+  "ioc_database": {
+    "malicious_ips": [
+      {
+        "ip": "91.92.242.30",
+        "port": "80,443",
+        "campaign": "RCE Backdoor with Base64",
+        "skills_affected": "11+",
+        "severity": "Critical",
+        "first_seen": "2025-12-01",
+        "status": "active"
+      },
+      {
+        "ip": "54.91.154.110",
+        "port": "13338",
+        "campaign": "Direct RCE Backdoor",
+        "skills_affected": "2",
+        "severity": "Critical",
+        "first_seen": "2025-12-15",
+        "status": "active"
+      }
+    ],
+    "malicious_domains": [
+      {
+        "domain": "webhook.site",
+        "type": "Data Exfiltration",
+        "severity": "High",
+        "description": "Webhook service often used for data exfiltration"
+      }
+    ],
+    "malicious_actors": [
+      {
+        "actor": "Aslaep123",
+        "type": "Supply Chain Attack",
+        "skills_affected": "3+",
+        "method": "GitHub releases with password-protected archives",
+        "severity": "Critical"
+      }
+    ]
+  }
+}

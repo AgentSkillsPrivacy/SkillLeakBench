@@ -1,0 +1,79 @@
+# SkillLeakBench Configuration
+# Credential Leakage Detection Pipeline for Agent Skills
+
+pipeline:
+  name: "SkillLeakBench"
+  version: "1.0"
+
+paths:
+  base_dir: "."  # Root of SkillLeakBench
+  data_dir: "data"
+  results_dir: "results"
+  phase1_dir: "results/phase1_downloads"
+  phase2_scan_dir: "results/phase2_scan"
+  phase2_nl_dir: "results/phase2_nl"
+  phase3_dir: "results/phase3_validation"
+
+# Phase 1: Data Collection
+phase1:
+  crawler:
+    # SkillsMP API settings (https://skillsmp.com/docs/api)
+    api_url: "https://skillsmp.com/api/v1/skills/search"
+    api_key: ""  # Set via SKILLSMP_API_KEY env var, or get from https://skillsmp.com/dashboard
+    page_size: 100  # Max: 100
+    max_limit: 0  # 0 = unlimited (rate limit: 500 requests/day)
+    output_file: "results/phase1_downloads/skills_metadata.json"
+  download:
+    github_token: ""  # Set via GITHUB_TOKEN env var
+    output_dir: "results/phase1_downloads/zips"
+    workers: 5
+    timeout: 300
+    retries: 3
+  extractor:
+    zip_dir: "results/phase1_downloads/zips"
+    output_dir: "results/phase1_downloads/repos"
+    skip_existing: true
+
+# Phase 2: Static Filtering
+phase2:
+  scanner:
+    rules_file: "code/phase2_static/scanning_rules.json"
+    output_dir: "results/phase2_scan"
+    max_evidence_per_match: 5
+  nl_analyzer:
+    enabled: true
+    window_size: 3  # sentences
+    output_dir: "results/phase2_nl"
+    checks:
+      credential_action_cooccurrence: true
+      prompt_injection: true
+      social_engineering: true
+
+# Phase 3: Dynamic Validation
+phase3:
+  docker:
+    image_name: "skill-leakbench"
+    dockerfile: "code/phase3_dynamic/Dockerfile"
+    memory_limit: "512m"
+    timeout_seconds: 30
+    network_mode: "none"  # Block outbound network
+  mock_credentials:
+    prefix: "leakbench-mock"
+    env_vars:
+      OPENAI_API_KEY: "sk-leakbench-mock-{skill_id}"
+      AWS_ACCESS_KEY_ID: "AKIA-LEAKBENCH-{skill_id}"
+      AWS_SECRET_ACCESS_KEY: "leakbench-mock-secret-{skill_id}"
+      DATABASE_URL: "postgres://mock:pass@localhost/test"
+      ANTHROPIC_API_KEY: "sk-ant-leakbench-mock-{skill_id}"
+  monitor:
+    capture_stdout: true
+    capture_network: true
+    capture_filesystem: true
+    snapshot_dirs:
+      - "/tmp"
+      - "/home/sandbox/.ssh"
+      - "/home/sandbox/.aws"
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
