@@ -1,22 +1,46 @@
-# SkillLeakBench: Credential Leakage Detection Pipeline for Agent Skills
+# How Your Credentials Are Leaked by LLM Agent Skills: An Empirical Study
 
-A three-phase pipeline for detecting credential leakage in LLM agent skills, following *"How Your Credentials Are Leaked by LLM Agent Skills: An Empirical Study"* (ASE 2026).
+![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 
-## Phases
+This repository contains a comprehensive credential leakage dataset and detection pipeline for LLM agent skills. We collected __170,226 skills__ from SkillsMP, the largest open-source agent skill marketplace, and sampled **17,022 skills** through stratified random sampling for in-depth analysis. Through static secret extraction, dynamic sandbox testing with mock credentials, and manual classification by three security reviewers, we identified **520 affected skills** containing **1,708 security issues**, and established a taxonomy of **10 leakage patterns** (4 vulnerability patterns + 6 malicious attack patterns).
 
-| Phase                 | Description                                               |
-| --------------------- | --------------------------------------------------------- |
-| 1. Data Collection    | Crawl and download agent skills from SkillsMP marketplace |
-| 2. Static Filtering   | Pattern scanning (14 rules) + NL description analysis     |
-| 3. Dynamic Validation | Docker sandbox with mock credentials and monitoring       |
+## Project Structure
 
-**Detection Rules**: 6 malicious + 4 vulnerability + 4 false-positive filters = 14 patterns (see `code/phase2_static/README.md`)
+```
+SkillLeakBench/
+├── data/                           # Benchmark datasets (see data/README.md)
+│   └── skills_dataset.csv          # 520 confirmed credential leakage skills
+├── code/                           # Four-phase detection pipeline (see code/README.md)
+│   ├── phase1_collection/          # Phase 1: SkillsMP crawler + extractor
+│   ├── phase2_static/              # Phase 2: Static filtering (scanner + NL analyzer)
+│   ├── phase3_dynamic/             # Phase 3: Dynamic validation (Docker sandbox)
+│   └── scripts/                    # Pipeline run scripts
+├── config.yaml                     # Pipeline configuration
+└── requirements.txt                # Python dependencies
+```
 
-## Dataset
+## Disclaimer
 
-| File                        | Rows | Description                                             |
-| --------------------------- | ---- | ------------------------------------------------------- |
-| `data/skills_dataset.csv` | 520  | Confirmed leakage cases (437 vulnerable + 83 malicious) |
+__This repository contains examples of credential leakage and malicious agent skills for research purposes only.__
+
+## Pipeline Overview
+
+| Phase | Description | Output |
+|-------|-------------|--------|
+| 1. Dataset Collection | Crawl and download 17,022 skills from SkillsMP marketplace | Source code + NL descriptions |
+| 2. Static Filtering | Keyword matching + NL semantic analysis + AST-based sink detection | 3,156 candidate skills |
+| 3. Dynamic Validation | Docker sandbox with mock credentials + dual-condition testing | 1,427 flagged skills |
+| 4. Manual Classification | Three independent reviewers cross-reference intent vs. behavior | 520 confirmed cases |
+
+## Data
+
+| Classification | Skills | Issues |
+|---------------|--------|--------|
+| Vulnerable | 437 | 1,371 |
+| Malicious | 83 | 337 |
+| **Total** | **520** | **1,708** |
+
+See [`data/README.md`](data/README.md) for dataset details and usage.
 
 ## Quick Start
 
@@ -24,32 +48,22 @@ A three-phase pipeline for detecting credential leakage in LLM agent skills, fol
 pip install -r requirements.txt
 export GITHUB_TOKEN="ghp_..."  # For Phase 1
 
-# Run full pipeline
 bash code/scripts/run_all.sh
-
-# Or individual phases
-bash code/scripts/01_collect.sh
-bash code/scripts/02_static_filter.sh
-bash code/scripts/03_dynamic_validate.sh  # Requires Docker
 ```
 
-## Directory Structure
+See [`code/README.md`](code/README.md) for component details and configuration.
 
-```
-SkillLeakBench/
-├── config.yaml
-├── data/skills_dataset.csv
-├── code/
-│   ├── phase1_collection/    # Crawler + extractor
-│   ├── phase2_static/        # Scanner + NL analyzer
-│   ├── phase3_dynamic/       # Docker sandbox
-│   └── scripts/              # Pipeline scripts
-└── results/                  # Output (gitignored)
-```
+## Ethics
 
-## Requirements
+We acknowledge that security research on AI agent skills involves analyzing potentially harmful code patterns. This study follows ethical best practices:
 
-- Python 3.8+, Docker (for Phase 3)
+1. **Research Purpose Only**: This dataset and pipeline are exclusively for defensive security research on agent skill ecosystems.
+2. **No Live Attacks**: All dynamic testing is conducted in isolated Docker sandbox environments with mock (non-real) credentials.
+3. **Responsible Disclosure**: All 520 affected skills were reported to the SkillsMP platform. All 83 malicious skills have been permanently removed, and 91.6% of hardcoded credential cases have been remediated by their developers.
+4. **Aggregate Reporting**: Results are reported in aggregate patterns, not targeting specific developers or users.
+5. **Anonymization**: Skill identifiers in the dataset have GitHub usernames removed to protect developer privacy.
+
+The goal of this work is to raise awareness of credential leakage risks in the agent skill ecosystem and inform the development of stronger safeguards.
 
 ## Citation
 
@@ -63,4 +77,4 @@ SkillLeakBench/
 
 ## License
 
-MIT License. For academic security research only.
+`SkillLeakBench` is licensed under the MIT License. See LICENSE for more details.
