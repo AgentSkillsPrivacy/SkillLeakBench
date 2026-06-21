@@ -10,6 +10,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+source "$SCRIPT_DIR/lib.sh"
+load_dotenv
 
 cd "$PROJECT_DIR"
 
@@ -60,7 +62,11 @@ echo ""
 if echo "$SKIP" | grep -q "3"; then
     echo "[SKIP] Phase 3: Dynamic Validation"
 else
-    bash code/scripts/03_dynamic_validate.sh
+    # Default Phase 3 = the non-interactive leak-detection self-test (proves the sandbox
+    # detects a forged credential leak; needs no API key). Real per-candidate dual-condition
+    # validation needs an ANTHROPIC_API_KEY:
+    #   bash code/scripts/03_dynamic_validate.sh --dual code/results/phase2_scan/candidates.json
+    bash code/scripts/03_dynamic_validate.sh --self-test
 fi
 
 END_TIME=$(date +%s)
@@ -73,7 +79,7 @@ echo "============================================"
 echo ""
 echo "Results:"
 echo "  data/                        - Dataset (CSV)"
-echo "  results/phase1_downloads/    - Downloaded skills"
-echo "  results/phase2_scan/         - Static scan results"
-echo "  results/phase2_nl/           - NL analysis results"
-echo "  results/phase3_validation/   - Dynamic validation results"
+echo "  code/results/phase1_downloads/    - Downloaded skills"
+echo "  code/results/phase2_scan/         - Static scan results"
+echo "  code/results/phase2_nl/           - NL analysis results"
+echo "  code/results/phase3_validation/   - Dynamic validation results"

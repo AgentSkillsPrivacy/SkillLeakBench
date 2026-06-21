@@ -169,11 +169,11 @@ def main():
 
     zip_dir = args.zip_dir or config.get(
         "phase1.extractor.zip_dir",
-        "results/phase1_downloads/zips",
+        "code/results/phase1_downloads/zips",
     )
     output_dir = args.output_dir or config.get(
         "phase1.extractor.output_dir",
-        "results/phase1_downloads/repos",
+        "code/results/phase1_downloads/repos",
     )
 
     # Resolve relative paths against the project base dir

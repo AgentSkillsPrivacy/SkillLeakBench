@@ -16,8 +16,8 @@ Three-phase scan pipeline per skill:
 
 Usage:
     python scanner.py --skill-path /path/to/skill --skill-id 123_skill_name
-    python scanner.py --batch-file skills_list.json --output results/
-    python scanner.py --full-scan /path/to/skills/root --output results/
+    python scanner.py --batch-file skills_list.json --output code/results/
+    python scanner.py --full-scan /path/to/skills/root --output code/results/
     python scanner.py --config ../config.yaml
 """
 
@@ -57,6 +57,7 @@ class ScanResult:
     false_positives: List[Dict[str, Any]]
     scan_timestamp: str
     confidence_score: float
+    ast_flows: List[Dict[str, Any]] = None
 
 
 @dataclass
@@ -183,6 +184,9 @@ class SecurityScanner:
         vulnerability_matches = self._scan_vulnerabilities(code_files, skill_path)
         result.vulnerabilities = vulnerability_matches
 
+        # Phase B.5: AST credential -> sink flow detection (Section 3.2)
+        result.ast_flows = self._scan_ast_flows(code_files, skill_path)
+
         # Phase C: False-positive filtering
         result = self._filter_false_positives(result, code_files)
 
@@ -190,6 +194,28 @@ class SecurityScanner:
         result.confidence_score = self._calculate_confidence(result)
 
         return result
+
+    # -- phase 3.2: AST source->sink flow -----------------------------------
+    def _scan_ast_flows(self, code_files, skill_path: Path) -> List[Dict]:
+        """Detect credential->sink data flows via AST (Python/JS), Section 3.2."""
+        import os as _os, sys as _sys
+        _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+        try:
+            from ast_analyzer import analyze_file
+        except Exception:
+            return []
+        exts = {".py", ".js", ".jsx", ".ts", ".mjs", ".cjs"}
+        flows: List[Dict] = []
+        for fp, md in code_files:
+            if md is not None or fp.suffix.lower() not in exts:
+                continue
+            try:
+                for fl in analyze_file(str(fp)):
+                    fl["file_path"] = str(fp.relative_to(skill_path))
+                    flows.append(fl)
+            except Exception:
+                continue
+        return flows
 
     # -- file collection ----------------------------------------------------
 
@@ -202,10 +228,19 @@ class SecurityScanner:
             or the full file content string for .md files (to be parsed for code blocks).
         """
         files: List[Tuple[Path, Optional[str]]] = []
+        max_bytes, max_files, seen = 1_000_000, 1500, 0  # bound scan cost on pathologically large repos
         for fp in skill_path.rglob("*"):
+            seen += 1
+            if len(files) >= max_files or seen > 20000:
+                break
             if not fp.is_file():
                 continue
             if any(ex in str(fp) for ex in self.EXCLUDED_DIRS):
+                continue
+            try:
+                if fp.stat().st_size > max_bytes:
+                    continue
+            except OSError:
                 continue
 
             # Handle Markdown files - pass content for code block extraction
@@ -306,10 +341,22 @@ class SecurityScanner:
 
         matches: List[Dict] = []
 
+        # Split exclusions: '/'-suffixed entries are path-DIR exclusions matched on
+        # path components relative to the skill (so '/tmp/leaktest' cannot match 'test');
+        # the rest are content placeholders that filter individual match values.
+        dir_excls = {e.rstrip("/").lower() for e in exclusion_patterns if e.endswith("/")}
+        content_excls = [e.lower() for e in exclusion_patterns if not e.endswith("/")]
+
+        def _excluded_value(m) -> bool:
+            s = (" ".join(m) if isinstance(m, tuple) else str(m)).lower()
+            return any(c in s for c in content_excls)
+
         for fp, md_content in code_files:
-            # Exclusion filter
-            fp_str = str(fp)
-            if any(ex in fp_str for ex in exclusion_patterns):
+            try:
+                rel_parts = [p.lower() for p in fp.relative_to(skill_path).parts]
+            except ValueError:
+                rel_parts = [p.lower() for p in fp.parts]
+            if dir_excls and any(p in dir_excls for p in rel_parts):
                 continue
 
             # Handle Markdown files with code block extraction
@@ -323,7 +370,8 @@ class SecurityScanner:
 
                     file_matches: List[str] = []
                     for rgx in compiled:
-                        file_matches.extend(rgx.findall(code))
+                        file_matches.extend(m.group(0) for m in rgx.finditer(code))
+                    file_matches = [m for m in file_matches if not _excluded_value(m)]
 
                     if file_matches:
                         matches.append({
@@ -352,7 +400,8 @@ class SecurityScanner:
 
                 file_matches: List[str] = []
                 for rgx in compiled:
-                    file_matches.extend(rgx.findall(content))
+                    file_matches.extend(m.group(0) for m in rgx.finditer(content))
+                file_matches = [m for m in file_matches if not _excluded_value(m)]
 
                 if file_matches:
                     matches.append({
@@ -664,10 +713,10 @@ Examples:
   python scanner.py --skill-path /path/to/skill --skill-id 123_my_skill
 
   # Batch scan from a JSON list
-  python scanner.py --batch-file skills_list.json --output results/
+  python scanner.py --batch-file skills_list.json --output code/results/
 
   # Full directory scan
-  python scanner.py --full-scan /path/to/skills --output results/
+  python scanner.py --full-scan /path/to/skills --output code/results/
 
   # Use config.yaml for defaults
   python scanner.py --config ../config.yaml --full-scan ./repos
@@ -702,9 +751,9 @@ Examples:
     output = args.output
     if output is None:
         if cfg:
-            output = str(cfg.resolve_path(cfg.get("phase2.scanner.output_dir", "results/phase2_scan")))
+            output = str(cfg.resolve_path(cfg.get("phase2.scanner.output_dir", "code/results/phase2_scan")))
         else:
-            output = "results"
+            output = "code/results"
 
     scanner = SecurityScanner(rules_file=rules_file)
 
@@ -720,8 +769,11 @@ Examples:
 
         if output:
             output_path = Path(output)
-            if output_path.is_dir():
+            if output_path.is_dir() or output.endswith("/") or not output_path.suffix:
+                output_path.mkdir(parents=True, exist_ok=True)
                 output_path = output_path / f"{args.skill_id}_result.json"
+            else:
+                output_path.parent.mkdir(parents=True, exist_ok=True)
             save_result(result, str(output_path))
             print(f"Result saved to: {output_path}")
         else:

@@ -77,7 +77,7 @@ class SkillsMPCrawler:
         # Progress tracking
         self.output_file = self.config.get(
             "phase1.crawler.output_file",
-            "results/phase1_downloads/skills_metadata.json"
+            "code/results/phase1_downloads/skills_metadata.json"
         )
         self.all_skills: List[Dict] = []
         self.exist_ids: Set[str] = set()
@@ -225,7 +225,7 @@ class SkillsMPCrawler:
         if output_dir is None:
             output_dir = self.config.get(
                 "phase1.download.output_dir",
-                "results/phase1_downloads/zips",
+                "code/results/phase1_downloads/zips",
             )
         zip_dir = self.base_dir / output_dir
         zip_dir.mkdir(parents=True, exist_ok=True)
@@ -234,13 +234,16 @@ class SkillsMPCrawler:
             workers = self.workers
 
         # Load / create progress tracker
-        progress_path = self.base_dir / "results/phase1_downloads/progress.json"
+        progress_path = self.base_dir / "code/results/phase1_downloads/progress.json"
         progress_path.parent.mkdir(parents=True, exist_ok=True)
         progress = self._load_progress(progress_path)
 
         # Filter out already-done skills
+        # Re-download if marked done but the zip is actually gone (cleaned, or a stale
+        # progress.json from a different output dir) — don't trust the recorded status alone.
         todo = [s for s in skills
-                if progress.get(s["skill_id"], {}).get("status") != "done"]
+                if progress.get(s["skill_id"], {}).get("status") != "done"
+                or not (zip_dir / f"{s['skill_id']}.zip").exists()]
         logger.info("Skills to download: %d / %d (already done: %d)",
                     len(todo), len(skills), len(skills) - len(todo))
 

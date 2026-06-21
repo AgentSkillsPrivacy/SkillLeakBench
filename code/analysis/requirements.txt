@@ -1,0 +1,6 @@
+# Analysis dependencies.
+# The reproduction CHECKS (verify_dataset, rq2_taxonomy, rq1_landscape,
+# remediation_status, popularity) use only the Python standard library.
+# openpyxl is required ONLY to re-derive the sanitized CSVs from the private
+# master via build_dataset.py (maintainers); artifact evaluators do not need it.
+openpyxl>=3.0

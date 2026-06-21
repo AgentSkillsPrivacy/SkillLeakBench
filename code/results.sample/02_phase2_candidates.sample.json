@@ -1,0 +1,7 @@
+[
+  {
+    "skill_id": "example-org-sample-skill-skill-md",
+    "skill_path": "code/results/phase1_downloads/repos/example-org-sample-skill-skill-md",
+    "reasons": ["ast_flow", "regex_vulnerability"]
+  }
+]

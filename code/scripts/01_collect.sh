@@ -35,4 +35,4 @@ python3 code/phase1_collection/extractor.py \
     --config "$CONFIG"
 
 echo ""
-echo "Phase 1 complete. Results in: results/phase1_downloads/"
+echo "Phase 1 complete. Results in: code/results/phase1_downloads/"

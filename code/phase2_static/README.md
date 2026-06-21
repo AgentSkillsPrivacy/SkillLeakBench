@@ -1,14 +1,16 @@
 # Phase 2: Static Filtering
 
-Regex-based code scanner + NL description analyzer.
+Regex code scanner + AST credential→sink detector + NL description analyzer.
 
 ## Components
 
 | File | Purpose |
 |------|---------|
-| `scanner.py` | Pattern-based security scanner |
-| `scanning_rules.json` | 14 detection rules |
+| `scanner.py` | Pattern-based (regex) security scanner; also runs the AST detector |
+| `scanning_rules.json` | 14 detection rules (10 academic + 4 false-positive filters) |
+| `ast_analyzer.py` | AST credential→sink flow detection (tree-sitter, Python/JS): flags a credential reaching a network / log / file sink (CLI: `python3 ast_analyzer.py <file>`) |
 | `nl_analyzer.py` | Description analysis (credential-action, prompt injection, social engineering) |
+| `test_ast_analyzer.py`, `test_scanner.py`, `test_nl_analyzer.py` | Unit tests (`pytest` or run directly) |
 
 ## Detection Rules (14 patterns)
 
@@ -45,10 +47,10 @@ Regex-based code scanner + NL description analyzer.
 
 ```bash
 # Scanner
-python3 scanner.py --full-scan /path/to/repos --output results/
+python3 scanner.py --full-scan /path/to/repos --output code/results/
 
 # NL Analyzer
-python3 nl_analyzer.py --input /path/to/repos --output results/
+python3 nl_analyzer.py --input /path/to/repos --output code/results/
 ```
 
 ## Output

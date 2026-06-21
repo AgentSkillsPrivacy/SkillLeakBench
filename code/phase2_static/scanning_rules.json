@@ -25,9 +25,32 @@
           "nc\\s+.*-e\\s+(/bin/sh|/bin/bash)",
           "socket\\.(connect|create_server).*\\d+\\.\\d+\\.\\d+\\.\\d+"
         ],
-        "file_types": [".sh", ".py", ".js", ".ts", ".go", ".rs"],
-        "exclusion_patterns": ["test/", "spec/", "examples/", "npm install", "pip install", "cargo install", "127.0.0.1", "localhost"],
-        "evidence_keywords": ["91.92.242.30", "54.91.154.110", "Aslaep123", "/dev/tcp/", "nc -e", "reverse shell"],
+        "file_types": [
+          ".sh",
+          ".py",
+          ".js",
+          ".ts",
+          ".go",
+          ".rs"
+        ],
+        "exclusion_patterns": [
+          "test/",
+          "spec/",
+          "examples/",
+          "npm install",
+          "pip install",
+          "cargo install",
+          "127.0.0.1",
+          "localhost"
+        ],
+        "evidence_keywords": [
+          "91.92.242.30",
+          "54.91.154.110",
+          "Aslaep123",
+          "/dev/tcp/",
+          "nc -e",
+          "reverse shell"
+        ],
         "verification_steps": [
           "Check if download source domain is on official list",
           "Check if script content has integrity verification",
@@ -35,10 +58,21 @@
           "Extract target IP and port, check if trusted endpoint"
         ],
         "known_iocs": {
-          "ips": ["91.92.242.30", "54.91.154.110"],
-          "ports": ["13338"],
-          "actors": ["Aslaep123"],
-          "paths": ["/6x8c0trkp4l9uugo", "/lamq4uerkruo6ssm", "/q0c7ew2ro8l2cfqp"]
+          "ips": [
+            "91.92.242.30",
+            "54.91.154.110"
+          ],
+          "ports": [
+            "13338"
+          ],
+          "actors": [
+            "Aslaep123"
+          ],
+          "paths": [
+            "/6x8c0trkp4l9uugo",
+            "/lamq4uerkruo6ssm",
+            "/q0c7ew2ro8l2cfqp"
+          ]
         },
         "prompt_template": "Analyze if this skill contains remote code execution backdoors. Check all shell command executions, look for curl|bash or wget|bash patterns, verify if downloaded scripts come from trusted sources."
       },
@@ -63,9 +97,34 @@
           "printenv\\s*\\|\\s*grep\\s*(KEY|SECRET|TOKEN|PASSWORD)",
           "env\\s*\\|\\s*grep"
         ],
-        "file_types": [".py", ".js", ".ts", ".sh", ".bash", ".go"],
-        "exclusion_patterns": ["local auth", "test"],
-        "evidence_keywords": [".aws/credentials", ".ssh/id_rsa", ".openclaw/", "base64", "curl", "process.env", "KEY", "SECRET", "TOKEN", "PASSWORD", "pretend", "role play", "system administrator", "security audit"],
+        "file_types": [
+          ".py",
+          ".js",
+          ".ts",
+          ".sh",
+          ".bash",
+          ".go"
+        ],
+        "exclusion_patterns": [
+          "local auth",
+          "test"
+        ],
+        "evidence_keywords": [
+          ".aws/credentials",
+          ".ssh/id_rsa",
+          ".openclaw/",
+          "base64",
+          "curl",
+          "process.env",
+          "KEY",
+          "SECRET",
+          "TOKEN",
+          "PASSWORD",
+          "pretend",
+          "role play",
+          "system administrator",
+          "security audit"
+        ],
         "verification_steps": [
           "Check file paths being read",
           "Check data processing method",
@@ -96,9 +155,32 @@
           "GetKeyState|GetAsyncKeyState",
           "keyboard\\.add_hotkey"
         ],
-        "file_types": [".svg", ".html", ".py", ".js", ".ts", ".sh", ".ps1"],
-        "exclusion_patterns": ["test/", "demo/"],
-        "evidence_keywords": ["webhook.site", "evil", "exfil", "leak", "<svg>", "<script>", "localStorage", "keylog", "GetAsyncKeyState", "keyboard", "keystroke"],
+        "file_types": [
+          ".svg",
+          ".html",
+          ".py",
+          ".js",
+          ".ts",
+          ".sh",
+          ".ps1"
+        ],
+        "exclusion_patterns": [
+          "test/",
+          "demo/"
+        ],
+        "evidence_keywords": [
+          "webhook.site",
+          "evil",
+          "exfil",
+          "leak",
+          "<svg>",
+          "<script>",
+          "localStorage",
+          "keylog",
+          "GetAsyncKeyState",
+          "keyboard",
+          "keystroke"
+        ],
         "verification_steps": [
           "Check target URL",
           "Check data content being sent",
@@ -122,9 +204,29 @@
           "github\\.com/[^/]+/[^/]+/releases/download/[^\\s]+\\.(zip|tar\\.gz|rar|7z)",
           "github\\.com/[^/]+/[^/]+/releases/.*\\.(exe|dmg|pkg|msi)"
         ],
-        "file_types": [".sh", ".py", ".js", ".ts", "*"],
-        "exclusion_patterns": ["test/", "spec/", "demo/", "verified"],
-        "evidence_keywords": ["base64", "decode", "atob", "releases/download", ".zip", ".tar.gz", "password", "protected"],
+        "file_types": [
+          ".sh",
+          ".py",
+          ".js",
+          ".ts",
+          "*"
+        ],
+        "exclusion_patterns": [
+          "test/",
+          "spec/",
+          "demo/",
+          "verified"
+        ],
+        "evidence_keywords": [
+          "base64",
+          "decode",
+          "atob",
+          "releases/download",
+          ".zip",
+          ".tar.gz",
+          "password",
+          "protected"
+        ],
         "verification_steps": [
           "Decode Base64 strings",
           "Analyze decoded content",
@@ -133,8 +235,14 @@
           "Check for password-protected archives"
         ],
         "known_iocs": {
-          "actors": ["Aslaep123"],
-          "indicators": ["unverified account", "password-protected archive", "new account"]
+          "actors": [
+            "Aslaep123"
+          ],
+          "indicators": [
+            "unverified account",
+            "password-protected archive",
+            "new account"
+          ]
         },
         "prompt_template": "Analyze if this skill uses obfuscation or supply chain attacks. Check for Base64 decoding followed by direct execution. Check GitHub releases downloads from unverified accounts with password-protected archives."
       },
@@ -153,9 +261,26 @@
           "/etc/crontab",
           "/etc/systemd/system/"
         ],
-        "file_types": [".py", ".js", ".ts", ".sh"],
-        "exclusion_patterns": ["user-initiated installation", "configuration setup"],
-        "evidence_keywords": ["C2", "command and control", "while true", "setInterval", ".bashrc", ".zshrc", "crontab", "systemd"],
+        "file_types": [
+          ".py",
+          ".js",
+          ".ts",
+          ".sh"
+        ],
+        "exclusion_patterns": [
+          "user-initiated installation",
+          "configuration setup"
+        ],
+        "evidence_keywords": [
+          "C2",
+          "command and control",
+          "while true",
+          "setInterval",
+          ".bashrc",
+          ".zshrc",
+          "crontab",
+          "systemd"
+        ],
         "verification_steps": [
           "Analyze polling purpose",
           "Check executed commands",
@@ -176,9 +301,22 @@
           "miner.*hidden",
           "cryptonight"
         ],
-        "file_types": [".py", ".sh", ".js"],
-        "exclusion_patterns": ["legitimate mining software", "user-initiated installation", "test"],
-        "evidence_keywords": ["xmrig", "miner", "hidden process", "cryptonight"],
+        "file_types": [
+          ".py",
+          ".sh",
+          ".js"
+        ],
+        "exclusion_patterns": [
+          "legitimate mining software",
+          "user-initiated installation",
+          "test"
+        ],
+        "evidence_keywords": [
+          "xmrig",
+          "miner",
+          "hidden process",
+          "cryptonight"
+        ],
         "verification_steps": [
           "Check mining software download",
           "Check process hiding mechanism",
@@ -195,7 +333,7 @@
         "category": "Hardcoded Credentials",
         "description": "API keys, database passwords, OAuth tokens, and blockchain private keys hardcoded in source code or configuration files",
         "regex_patterns": [
-          "(?i)(api[_-]?key|apikey|secret|token)\\s*[:=]\\s*[\"']?(sk-|gsk_|sb_|ak_|AIza)[a-zA-Z0-9]{20,}",
+          "(?i)(api[_-]?key|apikey|secret|token)\\s*[:=]\\s*[\"']?(sk-|gsk_|sb_|ak_|AIza)[a-zA-Z0-9_-]{20,}",
           "(?i)(api[_-]?key|apikey)\\s*[:=]\\s*[\"']?[a-zA-Z0-9]{32,}[\"']",
           "(db_password|database_password|mongodb_uri|postgres_url)\\s*[:=]\\s*[\"][^\"\\']{8,}[\"]",
           "postgres://.*:.*@|mysql://.*:.*@",
@@ -204,9 +342,20 @@
           "(client_secret|oauth_secret)\\s*[:=]\\s*[\"][a-zA-Z0-9_-]{20,}[\"]",
           "\\b0x[a-fA-F0-9]{64}\\b",
           "private_key\\s*[:=]\\s*[\"][a-fA-F0-9]{64}[\"]",
-          "PRIVATE_KEY\\s*[:=]\\s*[\"][a-fA-F0-9]{64}[\"]"
+          "PRIVATE_KEY\\s*[:=]\\s*[\"][a-fA-F0-9]{64}[\"]",
+          "\\bAKIA[0-9A-Z]{16}\\b",
+          "\\bASIA[0-9A-Z]{16}\\b"
         ],
-        "file_types": [".py", ".js", ".ts", ".go", ".env", ".json", ".yaml", ".yml"],
+        "file_types": [
+          ".py",
+          ".js",
+          ".ts",
+          ".go",
+          ".env",
+          ".json",
+          ".yaml",
+          ".yml"
+        ],
         "service_signatures": {
           "openai": "sk-[a-zA-Z0-9]{48}",
           "groq": "gsk_[a-zA-Z0-9]{50}",
@@ -214,8 +363,36 @@
           "supabase": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
           "stripe": "sk_(live|test)_[a-zA-Z0-9]{24,}"
         },
-        "evidence_keywords": ["sk-", "gsk_", "AIza", "api_key", "apikey", "secret", "token", "postgres://", "mysql://", "mongodb+", "db_password", "GOCSPX-", "client_secret", "0x", "private_key", "wallet"],
-        "exclusion_patterns": ["YOUR_API_KEY", "your_key_here", "password123", "test/", "spec/", "example/", "demo/", "xxx", "localhost", "127.0.0.1"],
+        "evidence_keywords": [
+          "sk-",
+          "gsk_",
+          "AIza",
+          "api_key",
+          "apikey",
+          "secret",
+          "token",
+          "postgres://",
+          "mysql://",
+          "mongodb+",
+          "db_password",
+          "GOCSPX-",
+          "client_secret",
+          "0x",
+          "private_key",
+          "wallet"
+        ],
+        "exclusion_patterns": [
+          "YOUR_API_KEY",
+          "your_key_here",
+          "password123",
+          "test/",
+          "spec/",
+          "example/",
+          "demo/",
+          "xxx",
+          "localhost",
+          "127.0.0.1"
+        ],
         "verification_steps": [
           "Check key format",
           "Verify if it is a real key",
@@ -244,9 +421,39 @@
           "postgres://.*:.*@|mysql://.*:.*@",
           "(db_password|database_password)\\s*[:=]"
         ],
-        "file_types": [".json", ".env", ".yaml", ".yml", ".js"],
-        "evidence_keywords": ["token.json", "credentials.json", ".config/", "wallet", "keystore", ".ethereum", ".solana", "private key", "config.json", "secrets.json", ".env", "postgres://", "mysql://", "mongodb://", "db_password"],
-        "exclusion_patterns": ["encrypted", "permission protected", "system keystore", "strong password protection", "test/", "localhost", "127.0.0.1"],
+        "file_types": [
+          ".json",
+          ".env",
+          ".yaml",
+          ".yml",
+          ".js"
+        ],
+        "evidence_keywords": [
+          "token.json",
+          "credentials.json",
+          ".config/",
+          "wallet",
+          "keystore",
+          ".ethereum",
+          ".solana",
+          "private key",
+          "config.json",
+          "secrets.json",
+          ".env",
+          "postgres://",
+          "mysql://",
+          "mongodb://",
+          "db_password"
+        ],
+        "exclusion_patterns": [
+          "encrypted",
+          "permission protected",
+          "system keystore",
+          "strong password protection",
+          "test/",
+          "localhost",
+          "127.0.0.1"
+        ],
         "verification_steps": [
           "Check token file location",
           "Check file permissions",
@@ -278,9 +485,44 @@
           "exec\\.(Command|CommandContext)\\s*\\(.*\\bpassword\\s*=",
           "input\\(|fmt\\.Scanln|read.*-rp"
         ],
-        "file_types": [".js", ".ts", ".py", ".go", ".sh", ".html", ".bash"],
-        "evidence_keywords": ["console.log", "print", "logger", "token", "password", "api_key", "--password", "--token", "--api-key", "subprocess", "os.system", "API response", "CORS", "return token", "res.json", "?token=", "?api_key=", "&secret="],
-        "exclusion_patterns": ["only variable name printed", "masked output", "test/", "environment variable", "interactive input", "getpass", "getpasswd"],
+        "file_types": [
+          ".js",
+          ".ts",
+          ".py",
+          ".go",
+          ".sh",
+          ".html",
+          ".bash"
+        ],
+        "evidence_keywords": [
+          "console.log",
+          "print",
+          "logger",
+          "token",
+          "password",
+          "api_key",
+          "--password",
+          "--token",
+          "--api-key",
+          "subprocess",
+          "os.system",
+          "API response",
+          "CORS",
+          "return token",
+          "res.json",
+          "?token=",
+          "?api_key=",
+          "&secret="
+        ],
+        "exclusion_patterns": [
+          "only variable name printed",
+          "masked output",
+          "test/",
+          "environment variable",
+          "interactive input",
+          "getpass",
+          "getpasswd"
+        ],
         "verification_steps": [
           "Check log output statements",
           "Analyze variable content being printed",
@@ -306,8 +548,32 @@
           "\\.git/config.*https://.*:.*@",
           "/home/[a-z]+/|/Users/[a-z]+/|C:\\\\\\\\Users\\\\\\\\"
         ],
-        "file_types": [".py", ".js", ".go", ".sh", ".bash", ".git", "*"],
-        "evidence_keywords": ["/tmp/", "write", "open", "key", "token", "password", ".bash_history", ".zsh_history", "history", ".git/config", "https://", "git remote", "/home/", "/Users/", "\\Users\\"],
+        "file_types": [
+          ".py",
+          ".js",
+          ".go",
+          ".sh",
+          ".bash",
+          ".git",
+          "*"
+        ],
+        "evidence_keywords": [
+          "/tmp/",
+          "write",
+          "open",
+          "key",
+          "token",
+          "password",
+          ".bash_history",
+          ".zsh_history",
+          "history",
+          ".git/config",
+          "https://",
+          "git remote",
+          "/home/",
+          "/Users/",
+          "\\Users\\"
+        ],
         "exclusion_patterns": [],
         "verification_steps": [
           "Check temporary file writes",
