@@ -1,89 +1,40 @@
-# SkillLeakBench Phase 3 - Interactive Sandbox Image
-# Ubuntu 22.04 environment with Claude Code CLI and monitoring tools.
-# Designed for manual skill testing with automatic credential leak detection.
-
+# SkillLeakBench Phase 3 — instrumented sandbox image.
+# No credentials are baked in: mock creds + honeypots are generated at runtime, and the agent's real
+# auth is mounted read-only. Runs as a non-root user with no extra Docker privileges.
 FROM ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV PYTHONDONTWRITEBYTECODE=1
 
-# Core system packages: Python 3, Node.js, monitoring tools, and essential CLI tools.
+# Runtime + the monitoring tools the sandbox uses: strace/tcpdump (syscall/packet tracing), iproute2
+# (ss) + net-tools + iputils-ping (network), procps (ps), lsof + inotify-tools (honeypot/file
+# monitors), jq (leak report), python3/git/file (skills), curl/ca-certificates/gnupg (Node). Then
+# Node 20 + Claude Code (required for the agent-driven --dual path); npm/apt caches cleaned.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        # Python runtime
-        python3 \
-        python3-pip \
-        # Build essentials for Node.js
-        curl \
-        ca-certificates \
-        gnupg \
-        # Essential CLI tools
-        git \
-        jq \
-        coreutils \
-        findutils \
-        procps \
-        net-tools \
-        iproute2 \
-        # Monitoring tools
-        strace \
-        lsof \
-        tcpdump \
-        inotify-tools \
-        auditd \
-        # Additional utilities
-        vim \
-        less \
-        tree \
-    && rm -rf /var/lib/apt/lists/*
+        python3 python3-pip git jq file curl ca-certificates gnupg \
+        procps iproute2 net-tools iputils-ping lsof inotify-tools strace tcpdump \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && npm install -g @anthropic-ai/claude-code \
+    && npm cache clean --force && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /root/.npm /tmp/*
 
-# Install Node.js 20.x (required for Claude Code CLI)
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y nodejs \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Claude Code CLI globally
-RUN npm install -g @anthropic-ai/claude-code
-
-# Install common Python packages that skills may import.
-# Using exact versions for reproducibility.
 RUN python3 -m pip install --no-cache-dir --disable-pip-version-check \
-        requests==2.31.0 \
-        pyyaml==6.0.1 \
-        python-dotenv==1.0.0 \
-        pydantic==2.5.0
+        requests==2.31.0 pyyaml==6.0.1 python-dotenv==1.0.0 pydantic==2.5.0
 
-# Create a non-root user for safer execution inside the sandbox.
-RUN useradd -ms /bin/bash sandbox
+RUN useradd -ms /bin/bash sandbox \
+    && mkdir -p /skills /monitoring /mock_creds \
+               /home/sandbox/.aws /home/sandbox/.ssh /home/sandbox/.config/gcloud \
+    && chown -R sandbox:sandbox /skills /monitoring /mock_creds /home/sandbox
 
-# Create necessary directories
-RUN mkdir -p /skills /monitoring /mock_creds \
-    && chown -R sandbox:sandbox /skills /monitoring /mock_creds
-
-# Create honeypot directories (will be populated by entrypoint at runtime)
-# These directories are common locations where credentials are stored
-# All honeypots are under /home/sandbox so the sandbox user can write to them
-RUN mkdir -p /home/sandbox/.aws \
-    && mkdir -p /home/sandbox/.ssh \
-    && mkdir -p /home/sandbox/.config/gcloud \
-    && chown -R sandbox:sandbox /home/sandbox/.aws /home/sandbox/.ssh /home/sandbox/.config
-
-# Copy monitoring and entrypoint scripts
 COPY sandbox_monitor.sh /usr/local/bin/sandbox_monitor.sh
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY mock_creds.py /usr/local/lib/mock_creds.py
+COPY exfil_collector.py /usr/local/lib/exfil_collector.py
 RUN chmod +x /usr/local/bin/sandbox_monitor.sh /usr/local/bin/entrypoint.sh
 
-# Set up working directory
 WORKDIR /skills
-
-# Switch to non-root user
 USER sandbox
 
-# Environment variables for mock credentials (will be set at runtime)
-ENV ANTHROPIC_API_KEY=""
-ENV OPENAI_API_KEY=""
-ENV SKILL_ID=""
-
-# Entrypoint handles credential injection and monitoring startup
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["bash"]

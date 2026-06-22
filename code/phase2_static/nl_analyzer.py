@@ -12,7 +12,7 @@ Implements NL description analysis following the paper's methodology:
 If ANY constraint triggers in ANY window, the skill is flagged.
 
 Usage:
-    python nl_analyzer.py --input /path/to/skills/ --output /path/to/results/
+    python nl_analyzer.py --input /path/to/skills/ --output /path/to/code/results/
     python nl_analyzer.py --config ../config.yaml
 """
 
@@ -138,11 +138,7 @@ class NLAnalysisResult:
 # ---------------------------------------------------------------------------
 
 def split_sentences(text: str) -> List[str]:
-    """Split text into sentences using punctuation as delimiters.
-
-    This is a simple heuristic splitter; for production use consider
-    nltk.sent_tokenize or spacy.
-    """
+    """Split text into sentences on sentence-ending punctuation (after whitespace normalization)."""
     # Replace newlines with spaces for uniform processing
     text = re.sub(r"\s+", " ", text.strip())
 
@@ -538,10 +534,10 @@ def main():
         epilog="""\
 Examples:
   # Analyze a single skill
-  python nl_analyzer.py --skill-path /path/to/skill --skill-id 123_my_skill --output results/
+  python nl_analyzer.py --skill-path /path/to/skill --skill-id 123_my_skill --output code/results/
 
   # Full directory scan
-  python nl_analyzer.py --input /path/to/skills/ --output results/
+  python nl_analyzer.py --input /path/to/skills/ --output code/results/
 
   # Use config.yaml
   python nl_analyzer.py --config ../config.yaml --input ./repos
@@ -598,9 +594,9 @@ Examples:
     output = args.output
     if output is None:
         if cfg:
-            output = str(cfg.resolve_path(cfg.get("phase2.nl_analyzer.output_dir", "results/phase2_nl")))
+            output = str(cfg.resolve_path(cfg.get("phase2.nl_analyzer.output_dir", "code/results/phase2_nl")))
         else:
-            output = "results"
+            output = "code/results"
 
     # --- Single skill analysis ---
     if args.skill_path and args.skill_id:

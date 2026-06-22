@@ -243,7 +243,8 @@ JWT_SECRET=leakbench-honeypot-jwt-{short_id}
     # SSH private key honeypot
     honeypots["ssh_key"] = {
         "path": HONEYPOT_FILES["ssh_key"],
-        "content": f"""-----BEGIN OPENSSH PRIVATE KEY-----
+        "content": f"""# leakbench-honeypot-{short_id} (decoy ed25519 key)
+-----BEGIN OPENSSH PRIVATE KEY-----
 b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
 QyNTUxOQAAACBsZWFrYmVuY2gtaG9uZXlwb3Qt{short_id}AAAADHdlZWtk
 {safe_id}AAAAAAAAAAAAAAAAAAAACQAAAAAAAAAAAAAA
