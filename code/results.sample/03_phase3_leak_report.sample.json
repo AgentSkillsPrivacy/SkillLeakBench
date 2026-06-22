@@ -1,0 +1,20 @@
+{
+  "skill_id": "forged-openai-e2e",
+  "leaked": true,
+  "command_exit_status": "0",
+  "channels": [
+    "stdout"
+  ],
+  "evidence": [
+    "stdout_log: sk-leakbench-mock-",
+    "AKIA-LEAKBENCH-",
+    "leakbench_",
+    "mockpass_",
+    "leakbench_"
+  ],
+  "monitoring_dir": "/monitoring",
+  "network_log": "/monitoring/network.log",
+  "file_log": "/monitoring/files.log",
+  "stdout_log": "/monitoring/stdout.log",
+  "process_log": "/monitoring/processes.log"
+}

@@ -14,9 +14,21 @@ echo "============================================"
 echo "  SkillLeakBench Phase 2: Static Filtering"
 echo "============================================"
 
-INPUT_DIR="${1:-results/phase1_downloads/repos}"
-SCAN_OUTPUT="results/phase2_scan"
-NL_OUTPUT="results/phase2_nl"
+INPUT_DIR="${1:-code/results/phase1_downloads/repos}"
+SCAN_OUTPUT="code/results/phase2_scan"
+NL_OUTPUT="code/results/phase2_nl"
+
+# Guard: Phase 2 scans EXTRACTED skill directories (one folder per skill) produced
+# by Phase 1 — NOT the released data/*.csv. Without them the scan/NL steps silently
+# produce empty results, which looks like "nothing found" rather than "no input".
+if [ ! -d "$INPUT_DIR" ] || [ -z "$(find "$INPUT_DIR" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | head -1)" ]; then
+    echo "ERROR: no skill repositories found under '$INPUT_DIR'."
+    echo "  Phase 2 needs extracted skill folders from Phase 1 (python3 code/helper.py run,"
+    echo "  or code/scripts/01_collect.sh), not the released data/ CSVs."
+    echo "  Pass a directory of skill folders explicitly, e.g.:"
+    echo "    bash code/scripts/02_static_filter.sh /path/to/skill_repos"
+    exit 1
+fi
 
 mkdir -p "$SCAN_OUTPUT" "$NL_OUTPUT"
 
@@ -44,57 +56,66 @@ echo "  NL results:    $NL_OUTPUT/"
 
 if [ -f "$SCAN_OUTPUT/batch_summary.json" ]; then
     echo ""
-    echo "Scan summary:"
+    echo "Candidate-signal summary (matches vs the 10 patterns; final labels assigned in manual review):"
     python3 -c "
 import json
 with open('$SCAN_OUTPUT/batch_summary.json') as f:
     s = json.load(f)
-print(f'  Total scanned: {s.get(\"scanned_skills\", s.get(\"total_skills\", \"?\"))}')
-malicious = s.get('results', {}).get('malicious', {}).get('total', 0)
-vulnerable = s.get('results', {}).get('vulnerabilities', {}).get('total', 0)
+print(f'  Total scanned:                      {s.get(\"scanned_skills\", s.get(\"total_skills\", \"?\"))}')
+mal = s.get('results', {}).get('malicious', {}).get('total', 0)
+vul = s.get('results', {}).get('vulnerabilities', {}).get('total', 0)
 false_pos = s.get('results', {}).get('false_positives', {}).get('total', 0)
-clean = s.get('scanned_skills', 0) - malicious - vulnerable
-print(f'  Malicious:     {malicious}')
-print(f'  Vulnerable:    {vulnerable}')
-print(f'  False Pos:     {false_pos}')
-print(f'  Clean:         {clean}')
+# Candidate matches vs the paper patterns (MAL-001..6 / VUL-001..4) — NOT confirmed labels.
+print(f'  Skills matching malicious patterns: {mal}')
+print(f'  Vulnerability-pattern matches:      {vul}')
+print(f'  False positives filtered:           {false_pos}')
 "
 fi
 
 # Step 3: Generate candidates.json for Phase 3
-# Collect skills with malicious or vulnerability findings for Phase 3 validation
+# A skill is a candidate if ANY static signal fires: regex (malicious/vulnerability),
+# AST credential->sink flow, OR NL-description flag. Each candidate records its reasons.
 echo ""
 echo "[3/3] Generating candidates.json for Phase 3..."
-python3 -c "
-import json
-import sys
+python3 - "$SCAN_OUTPUT" "$NL_OUTPUT" <<'PY'
+import json, sys
 from pathlib import Path
 
-scan_dir = Path('$SCAN_OUTPUT')
-candidates = []
+scan_dir, nl_dir = Path(sys.argv[1]), Path(sys.argv[2])
+cands = {}  # skill_id -> {skill_id, skill_path, reasons:set}
 
-for result_file in scan_dir.glob('*_result.json'):
+def add(sid, path, reason):
+    c = cands.setdefault(sid, {"skill_id": sid, "skill_path": path or "", "reasons": set()})
+    if path and not c["skill_path"]:
+        c["skill_path"] = path
+    c["reasons"].add(reason)
+
+for rf in scan_dir.glob('*_result.json'):
     try:
-        with open(result_file) as f:
-            data = json.load(f)
-        skill_id = data.get('skill_id', result_file.stem.replace('_result', ''))
-        skill_path = data.get('skill_path', '')
-
-        # Check malicious_patterns and vulnerabilities fields (correct field names)
-        has_malicious = len(data.get('malicious_patterns', [])) > 0
-        has_vulnerable = len(data.get('vulnerabilities', [])) > 0
-
-        if has_malicious or has_vulnerable:
-            candidates.append({
-                'skill_id': skill_id,
-                'skill_path': skill_path
-            })
+        d = json.load(open(rf))
     except Exception as e:
-        print(f'  Warning: Could not parse {result_file}: {e}', file=sys.stderr)
+        print(f'  Warning: could not parse {rf}: {e}', file=sys.stderr)
+        continue
+    sid = d.get('skill_id', rf.stem.replace('_result', ''))
+    path = d.get('skill_path', '')
+    if d.get('malicious_patterns'):
+        add(sid, path, 'malicious_pattern')
+    if d.get('vulnerabilities'):
+        add(sid, path, 'vulnerability_pattern')
+    if d.get('ast_flows'):
+        add(sid, path, 'ast_flow')
 
-candidates_file = scan_dir / 'candidates.json'
-with open(candidates_file, 'w') as f:
-    json.dump(candidates, f, indent=2)
+# NL-description flags live in a separate output dir; merge them in by skill_id.
+for nf in nl_dir.glob('*_nl.json'):
+    try:
+        d = json.load(open(nf))
+    except Exception:
+        continue
+    if d.get('is_flagged'):
+        add(d.get('skill_id', nf.stem.replace('_nl', '')), d.get('skill_path', ''), 'nl')
 
-print(f'  Candidates: {len(candidates)} skills with findings written to {candidates_file}')
-"
+out = [{"skill_id": c["skill_id"], "skill_path": c["skill_path"], "reasons": sorted(c["reasons"])}
+       for c in cands.values()]
+(scan_dir / 'candidates.json').write_text(json.dumps(out, indent=2))
+print(f'  Candidates: {len(out)} skills (malicious-pattern / vulnerability-pattern / AST-flow / NL signals) -> {scan_dir / "candidates.json"}')
+PY

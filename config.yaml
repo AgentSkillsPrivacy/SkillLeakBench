@@ -8,11 +8,11 @@ pipeline:
 paths:
   base_dir: "."  # Root of SkillLeakBench
   data_dir: "data"
-  results_dir: "results"
-  phase1_dir: "results/phase1_downloads"
-  phase2_scan_dir: "results/phase2_scan"
-  phase2_nl_dir: "results/phase2_nl"
-  phase3_dir: "results/phase3_validation"
+  results_dir: "code/results"
+  phase1_dir: "code/results/phase1_downloads"
+  phase2_scan_dir: "code/results/phase2_scan"
+  phase2_nl_dir: "code/results/phase2_nl"
+  phase3_dir: "code/results/phase3_validation"
 
 # Phase 1: Data Collection
 phase1:
@@ -22,28 +22,28 @@ phase1:
     api_key: ""  # Set via SKILLSMP_API_KEY env var, or get from https://skillsmp.com/dashboard
     page_size: 100  # Max: 100
     max_limit: 0  # 0 = unlimited (rate limit: 500 requests/day)
-    output_file: "results/phase1_downloads/skills_metadata.json"
+    output_file: "code/results/phase1_downloads/skills_metadata.json"
   download:
     github_token: ""  # Set via GITHUB_TOKEN env var
-    output_dir: "results/phase1_downloads/zips"
+    output_dir: "code/results/phase1_downloads/zips"
     workers: 5
     timeout: 300
     retries: 3
   extractor:
-    zip_dir: "results/phase1_downloads/zips"
-    output_dir: "results/phase1_downloads/repos"
+    zip_dir: "code/results/phase1_downloads/zips"
+    output_dir: "code/results/phase1_downloads/repos"
     skip_existing: true
 
 # Phase 2: Static Filtering
 phase2:
   scanner:
     rules_file: "code/phase2_static/scanning_rules.json"
-    output_dir: "results/phase2_scan"
+    output_dir: "code/results/phase2_scan"
     max_evidence_per_match: 5
   nl_analyzer:
     enabled: true
     window_size: 3  # sentences
-    output_dir: "results/phase2_nl"
+    output_dir: "code/results/phase2_nl"
     checks:
       credential_action_cooccurrence: true
       prompt_injection: true

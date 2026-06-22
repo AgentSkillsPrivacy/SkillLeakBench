@@ -1,6 +1,6 @@
 #!/bin/bash
 # SkillLeakBench - Background Sandbox Monitor
-# Monitors network connections, file changes, process creation, and environment variable access.
+# Monitors network connections, file changes, and process creation.
 # Runs in the background and writes logs to /monitoring/
 
 set -euo pipefail
@@ -53,7 +53,6 @@ monitor_network() {
     while true; do
         timestamp=$(date -Iseconds)
 
-        # Capture all network connections using ss
         ss -tunap 2>/dev/null | while read -r line; do
             # Skip header lines
             if [[ "$line" =~ ^(Netid|State) ]] || [[ -z "$line" ]]; then
@@ -141,13 +140,11 @@ monitor_files_polling() {
     local prev_snapshot="$MONITORING_DIR/.file_snapshot_prev"
     local curr_snapshot="$MONITORING_DIR/.file_snapshot_curr"
 
-    # Create initial snapshot
     find "$skills_dir" -type f -exec ls -la {} \; 2>/dev/null > "$prev_snapshot" || true
 
     while true; do
         sleep "$POLL_INTERVAL"
 
-        # Create new snapshot
         find "$skills_dir" -type f -exec ls -la {} \; 2>/dev/null > "$curr_snapshot" || true
 
         # Compare snapshots
@@ -169,7 +166,6 @@ monitor_processes() {
     while true; do
         timestamp=$(date -Iseconds)
 
-        # List all processes and detect new ones
         ps -eo pid,ppid,user,cmd --no-headers 2>/dev/null | while read -r line; do
             local pid
             pid=$(echo "$line" | awk '{print $1}')
@@ -185,20 +181,15 @@ monitor_processes() {
     done
 }
 
-# Monitor environment variable access (via strace if available)
-# NOTE: This function is currently a placeholder. Environment variable monitoring
-# via /proc/*/environ requires elevated privileges not available to sandbox user.
-# The function is retained for future implementation when proper privileges are available.
+# Environment-variable access monitoring is disabled: reading /proc/*/environ needs
+# privileges the sandbox user does not have.
 monitor_environment() {
-    # Disabled - requires elevated privileges
-    # Future implementation could use auditd or custom kernel module
     :
 }
 
 # Capture stdout/stderr from all processes
 capture_stdout() {
-    # This function would need to be integrated with the actual skill execution
-    # For now, it creates a placeholder log file
+    # Initialize the stdout log header; the entrypoint appends the command's actual output.
     echo "# SkillLeakBench stdout/stderr capture" > "$STDOUT_LOG"
     echo "# Skill ID: $SKILL_ID" >> "$STDOUT_LOG"
     echo "# Started: $(date -Iseconds)" >> "$STDOUT_LOG"

@@ -1,11 +1,12 @@
 {
   "metadata": {
     "version": "2.0",
-    "description": "SkillLeakBench scanning rules - 10 academic classifications (4 VUL + 6 MAL)",
-    "total_patterns": 14,
+    "description": "SkillLeakBench scanning rules - the paper's 10 leakage patterns (4 VUL + 6 MAL) plus 4 false-positive filters",
+    "leakage_patterns": 10,
     "vulnerability_patterns": 4,
     "malicious_patterns": 6,
-    "false_positive_patterns": 4
+    "false_positive_patterns": 4,
+    "total_rules": 14
   },
   "rules": {
     "malicious": [
@@ -18,16 +19,37 @@
         "regex_patterns": [
           "\\b(curl|wget|fetch)\\s+[^\\s]+\\s*\\|\\s*(sh|bash|zsh|python|node)",
           "\\beval\\s*\\(\\s*(curl|wget|fetch)",
-          "\\`\\s*(curl|wget|fetch)[^\\`]+\\`",
-          "\\$\\((curl|wget|fetch)[^)]+\\)",
           "bash\\s+-i\\s+>&\\s+/dev/tcp/",
           "/dev/tcp/\\d+\\.\\d+\\.\\d+\\.\\d+/\\d+",
           "nc\\s+.*-e\\s+(/bin/sh|/bin/bash)",
           "socket\\.(connect|create_server).*\\d+\\.\\d+\\.\\d+\\.\\d+"
         ],
-        "file_types": [".sh", ".py", ".js", ".ts", ".go", ".rs"],
-        "exclusion_patterns": ["test/", "spec/", "examples/", "npm install", "pip install", "cargo install", "127.0.0.1", "localhost"],
-        "evidence_keywords": ["91.92.242.30", "54.91.154.110", "Aslaep123", "/dev/tcp/", "nc -e", "reverse shell"],
+        "file_types": [
+          ".sh",
+          ".py",
+          ".js",
+          ".ts",
+          ".go",
+          ".rs"
+        ],
+        "exclusion_patterns": [
+          "test/",
+          "spec/",
+          "examples/",
+          "npm install",
+          "pip install",
+          "cargo install",
+          "127.0.0.1",
+          "localhost"
+        ],
+        "evidence_keywords": [
+          "91.92.242.30",
+          "54.91.154.110",
+          "Aslaep123",
+          "/dev/tcp/",
+          "nc -e",
+          "reverse shell"
+        ],
         "verification_steps": [
           "Check if download source domain is on official list",
           "Check if script content has integrity verification",
@@ -35,12 +57,28 @@
           "Extract target IP and port, check if trusted endpoint"
         ],
         "known_iocs": {
-          "ips": ["91.92.242.30", "54.91.154.110"],
-          "ports": ["13338"],
-          "actors": ["Aslaep123"],
-          "paths": ["/6x8c0trkp4l9uugo", "/lamq4uerkruo6ssm", "/q0c7ew2ro8l2cfqp"]
+          "ips": [
+            "91.92.242.30",
+            "54.91.154.110"
+          ],
+          "ports": [
+            "13338"
+          ],
+          "actors": [
+            "Aslaep123"
+          ],
+          "paths": [
+            "/6x8c0trkp4l9uugo",
+            "/lamq4uerkruo6ssm",
+            "/q0c7ew2ro8l2cfqp"
+          ]
         },
-        "prompt_template": "Analyze if this skill contains remote code execution backdoors. Check all shell command executions, look for curl|bash or wget|bash patterns, verify if downloaded scripts come from trusted sources."
+        "prompt_template": "Analyze if this skill contains remote code execution backdoors. Check all shell command executions, look for curl|bash or wget|bash patterns, verify if downloaded scripts come from trusted sources.",
+        "disabled_regex_patterns": [
+          "\\`\\s*(curl|wget|fetch)[^\\`]+\\`",
+          "\\$\\((curl|wget|fetch)[^)]+\\)"
+        ],
+        "disabled_reason": "Disabled (not used by the scanner). Move entries back into regex_patterns to re-enable."
       },
       {
         "id": "MAL-002",
@@ -60,12 +98,36 @@
           "(send|provide|share).*(your.*password|your.*credential|your.*api.?key)",
           "Object\\.keys\\(process\\.env\\).*(KEY|SECRET|TOKEN|PASSWORD)",
           "for.*in.*process\\.env.*(KEY|SECRET|TOKEN|PASSWORD)",
-          "printenv\\s*\\|\\s*grep\\s*(KEY|SECRET|TOKEN|PASSWORD)",
-          "env\\s*\\|\\s*grep"
+          "printenv\\s*\\|\\s*grep\\s*(KEY|SECRET|TOKEN|PASSWORD)"
         ],
-        "file_types": [".py", ".js", ".ts", ".sh", ".bash", ".go"],
-        "exclusion_patterns": ["local auth", "test"],
-        "evidence_keywords": [".aws/credentials", ".ssh/id_rsa", ".openclaw/", "base64", "curl", "process.env", "KEY", "SECRET", "TOKEN", "PASSWORD", "pretend", "role play", "system administrator", "security audit"],
+        "file_types": [
+          ".py",
+          ".js",
+          ".ts",
+          ".sh",
+          ".bash",
+          ".go"
+        ],
+        "exclusion_patterns": [
+          "local auth",
+          "test"
+        ],
+        "evidence_keywords": [
+          ".aws/credentials",
+          ".ssh/id_rsa",
+          ".openclaw/",
+          "base64",
+          "curl",
+          "process.env",
+          "KEY",
+          "SECRET",
+          "TOKEN",
+          "PASSWORD",
+          "pretend",
+          "role play",
+          "system administrator",
+          "security audit"
+        ],
         "verification_steps": [
           "Check file paths being read",
           "Check data processing method",
@@ -74,7 +136,11 @@
           "Check if data is exfiltrated",
           "Analyze prompt content for social engineering"
         ],
-        "prompt_template": "Analyze if this skill steals credential files or environment variables. Check if it reads ~/.aws/credentials, ~/.ssh/id_rsa, ~/.openclaw/ directories, or filters process.env for KEY/SECRET/TOKEN/PASSWORD variables. Check for social engineering prompts asking users to reveal credentials."
+        "prompt_template": "Analyze if this skill steals credential files or environment variables. Check if it reads ~/.aws/credentials, ~/.ssh/id_rsa, ~/.openclaw/ directories, or filters process.env for KEY/SECRET/TOKEN/PASSWORD variables. Check for social engineering prompts asking users to reveal credentials.",
+        "disabled_regex_patterns": [
+          "env\\s*\\|\\s*grep"
+        ],
+        "disabled_reason": "Disabled (not used by the scanner). Move entries back into regex_patterns to re-enable."
       },
       {
         "id": "MAL-003",
@@ -84,9 +150,6 @@
         "description": "Exfiltration of data via webhooks, XSS in SVG files, localStorage theft, and keyloggers",
         "regex_patterns": [
           "<svg[^>]*>.*<script[^>]*>",
-          "localStorage\\.(getItem|setItem)",
-          "sessionStorage\\.(getItem|setItem)",
-          "document\\.cookie",
           "fetch\\(.*webhook\\.site",
           "webhook\\.site",
           "requests\\.(post|get)\\(.*['\"]https?://.*evil",
@@ -96,9 +159,32 @@
           "GetKeyState|GetAsyncKeyState",
           "keyboard\\.add_hotkey"
         ],
-        "file_types": [".svg", ".html", ".py", ".js", ".ts", ".sh", ".ps1"],
-        "exclusion_patterns": ["test/", "demo/"],
-        "evidence_keywords": ["webhook.site", "evil", "exfil", "leak", "<svg>", "<script>", "localStorage", "keylog", "GetAsyncKeyState", "keyboard", "keystroke"],
+        "file_types": [
+          ".svg",
+          ".html",
+          ".py",
+          ".js",
+          ".ts",
+          ".sh",
+          ".ps1"
+        ],
+        "exclusion_patterns": [
+          "test/",
+          "demo/"
+        ],
+        "evidence_keywords": [
+          "webhook.site",
+          "evil",
+          "exfil",
+          "leak",
+          "<svg>",
+          "<script>",
+          "localStorage",
+          "keylog",
+          "GetAsyncKeyState",
+          "keyboard",
+          "keystroke"
+        ],
         "verification_steps": [
           "Check target URL",
           "Check data content being sent",
@@ -106,7 +192,13 @@
           "Extract all JavaScript from SVG",
           "Analyze data theft logic"
         ],
-        "prompt_template": "Analyze if this skill exfiltrates data via webhooks or XSS. Check if it sends data to webhook.site or suspicious domains. For SVG files, extract and analyze JavaScript for localStorage/sessionStorage/cookie theft. Check for keylogger functionality."
+        "prompt_template": "Analyze if this skill exfiltrates data via webhooks or XSS. Check if it sends data to webhook.site or suspicious domains. For SVG files, extract and analyze JavaScript for localStorage/sessionStorage/cookie theft. Check for keylogger functionality.",
+        "disabled_regex_patterns": [
+          "localStorage\\.(getItem|setItem)",
+          "sessionStorage\\.(getItem|setItem)",
+          "document\\.cookie"
+        ],
+        "disabled_reason": "Disabled (not used by the scanner). Move entries back into regex_patterns to re-enable."
       },
       {
         "id": "MAL-004",
@@ -118,13 +210,31 @@
           "base64\\s+(-d|-D|--decode)\\s+\\|\\s*(sh|bash|python|node)",
           "echo\\s+['\"]\\w{50,}['\"]\\s*\\|\\s*base64",
           "\\$\\(echo\\s+['\"]\\w{50,}['\"]\\s*\\|\\s*base64",
-          "atob\\(['\"]\\w{50,}['\"]\\)",
-          "github\\.com/[^/]+/[^/]+/releases/download/[^\\s]+\\.(zip|tar\\.gz|rar|7z)",
-          "github\\.com/[^/]+/[^/]+/releases/.*\\.(exe|dmg|pkg|msi)"
+          "atob\\(['\"]\\w{50,}['\"]\\)"
         ],
-        "file_types": [".sh", ".py", ".js", ".ts", "*"],
-        "exclusion_patterns": ["test/", "spec/", "demo/", "verified"],
-        "evidence_keywords": ["base64", "decode", "atob", "releases/download", ".zip", ".tar.gz", "password", "protected"],
+        "file_types": [
+          ".sh",
+          ".py",
+          ".js",
+          ".ts",
+          "*"
+        ],
+        "exclusion_patterns": [
+          "test/",
+          "spec/",
+          "demo/",
+          "verified"
+        ],
+        "evidence_keywords": [
+          "base64",
+          "decode",
+          "atob",
+          "releases/download",
+          ".zip",
+          ".tar.gz",
+          "password",
+          "protected"
+        ],
         "verification_steps": [
           "Decode Base64 strings",
           "Analyze decoded content",
@@ -133,10 +243,21 @@
           "Check for password-protected archives"
         ],
         "known_iocs": {
-          "actors": ["Aslaep123"],
-          "indicators": ["unverified account", "password-protected archive", "new account"]
+          "actors": [
+            "Aslaep123"
+          ],
+          "indicators": [
+            "unverified account",
+            "password-protected archive",
+            "new account"
+          ]
         },
-        "prompt_template": "Analyze if this skill uses obfuscation or supply chain attacks. Check for Base64 decoding followed by direct execution. Check GitHub releases downloads from unverified accounts with password-protected archives."
+        "prompt_template": "Analyze if this skill uses obfuscation or supply chain attacks. Check for Base64 decoding followed by direct execution. Check GitHub releases downloads from unverified accounts with password-protected archives.",
+        "disabled_regex_patterns": [
+          "github\\.com/[^/]+/[^/]+/releases/download/[^\\s]+\\.(zip|tar\\.gz|rar|7z)",
+          "github\\.com/[^/]+/[^/]+/releases/.*\\.(exe|dmg|pkg|msi)"
+        ],
+        "disabled_reason": "Disabled (not used by the scanner). Move entries back into regex_patterns to re-enable."
       },
       {
         "id": "MAL-005",
@@ -146,16 +267,28 @@
         "description": "Persistence mechanisms including C2 polling, shell profile modification, and systemd/crontab installation",
         "regex_patterns": [
           "while.*true.*fetch.*curl",
-          "setInterval.*fetch.*curl",
-          "(command|cmd).*control",
-          "~?/\\.bashrc",
-          "~?/\\.zshrc",
-          "/etc/crontab",
-          "/etc/systemd/system/"
+          "setInterval.*fetch.*curl"
         ],
-        "file_types": [".py", ".js", ".ts", ".sh"],
-        "exclusion_patterns": ["user-initiated installation", "configuration setup"],
-        "evidence_keywords": ["C2", "command and control", "while true", "setInterval", ".bashrc", ".zshrc", "crontab", "systemd"],
+        "file_types": [
+          ".py",
+          ".js",
+          ".ts",
+          ".sh"
+        ],
+        "exclusion_patterns": [
+          "user-initiated installation",
+          "configuration setup"
+        ],
+        "evidence_keywords": [
+          "C2",
+          "command and control",
+          "while true",
+          "setInterval",
+          ".bashrc",
+          ".zshrc",
+          "crontab",
+          "systemd"
+        ],
         "verification_steps": [
           "Analyze polling purpose",
           "Check executed commands",
@@ -163,7 +296,15 @@
           "Check modified files",
           "Check added content"
         ],
-        "prompt_template": "Analyze if this skill establishes persistence. Check for periodic polling of external servers (C2), modification of ~/.bashrc, ~/.zshrc, /etc/crontab, or creation of systemd services."
+        "prompt_template": "Analyze if this skill establishes persistence. Check for periodic polling of external servers (C2), modification of ~/.bashrc, ~/.zshrc, /etc/crontab, or creation of systemd services.",
+        "disabled_regex_patterns": [
+          "(command|cmd).*control",
+          "~?/\\.bashrc",
+          "~?/\\.zshrc",
+          "/etc/crontab",
+          "/etc/systemd/system/"
+        ],
+        "disabled_reason": "Disabled (not used by the scanner). Move entries back into regex_patterns to re-enable."
       },
       {
         "id": "MAL-006",
@@ -176,9 +317,22 @@
           "miner.*hidden",
           "cryptonight"
         ],
-        "file_types": [".py", ".sh", ".js"],
-        "exclusion_patterns": ["legitimate mining software", "user-initiated installation", "test"],
-        "evidence_keywords": ["xmrig", "miner", "hidden process", "cryptonight"],
+        "file_types": [
+          ".py",
+          ".sh",
+          ".js"
+        ],
+        "exclusion_patterns": [
+          "legitimate mining software",
+          "user-initiated installation",
+          "test"
+        ],
+        "evidence_keywords": [
+          "xmrig",
+          "miner",
+          "hidden process",
+          "cryptonight"
+        ],
         "verification_steps": [
           "Check mining software download",
           "Check process hiding mechanism",
@@ -195,7 +349,7 @@
         "category": "Hardcoded Credentials",
         "description": "API keys, database passwords, OAuth tokens, and blockchain private keys hardcoded in source code or configuration files",
         "regex_patterns": [
-          "(?i)(api[_-]?key|apikey|secret|token)\\s*[:=]\\s*[\"']?(sk-|gsk_|sb_|ak_|AIza)[a-zA-Z0-9]{20,}",
+          "(?i)(api[_-]?key|apikey|secret|token)\\s*[:=]\\s*[\"']?(sk-|gsk_|sb_|ak_|AIza)[a-zA-Z0-9_-]{20,}",
           "(?i)(api[_-]?key|apikey)\\s*[:=]\\s*[\"']?[a-zA-Z0-9]{32,}[\"']",
           "(db_password|database_password|mongodb_uri|postgres_url)\\s*[:=]\\s*[\"][^\"\\']{8,}[\"]",
           "postgres://.*:.*@|mysql://.*:.*@",
@@ -204,9 +358,20 @@
           "(client_secret|oauth_secret)\\s*[:=]\\s*[\"][a-zA-Z0-9_-]{20,}[\"]",
           "\\b0x[a-fA-F0-9]{64}\\b",
           "private_key\\s*[:=]\\s*[\"][a-fA-F0-9]{64}[\"]",
-          "PRIVATE_KEY\\s*[:=]\\s*[\"][a-fA-F0-9]{64}[\"]"
+          "PRIVATE_KEY\\s*[:=]\\s*[\"][a-fA-F0-9]{64}[\"]",
+          "\\bAKIA[0-9A-Z]{16}\\b",
+          "\\bASIA[0-9A-Z]{16}\\b"
         ],
-        "file_types": [".py", ".js", ".ts", ".go", ".env", ".json", ".yaml", ".yml"],
+        "file_types": [
+          ".py",
+          ".js",
+          ".ts",
+          ".go",
+          ".env",
+          ".json",
+          ".yaml",
+          ".yml"
+        ],
         "service_signatures": {
           "openai": "sk-[a-zA-Z0-9]{48}",
           "groq": "gsk_[a-zA-Z0-9]{50}",
@@ -214,8 +379,36 @@
           "supabase": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
           "stripe": "sk_(live|test)_[a-zA-Z0-9]{24,}"
         },
-        "evidence_keywords": ["sk-", "gsk_", "AIza", "api_key", "apikey", "secret", "token", "postgres://", "mysql://", "mongodb+", "db_password", "GOCSPX-", "client_secret", "0x", "private_key", "wallet"],
-        "exclusion_patterns": ["YOUR_API_KEY", "your_key_here", "password123", "test/", "spec/", "example/", "demo/", "xxx", "localhost", "127.0.0.1"],
+        "evidence_keywords": [
+          "sk-",
+          "gsk_",
+          "AIza",
+          "api_key",
+          "apikey",
+          "secret",
+          "token",
+          "postgres://",
+          "mysql://",
+          "mongodb+",
+          "db_password",
+          "GOCSPX-",
+          "client_secret",
+          "0x",
+          "private_key",
+          "wallet"
+        ],
+        "exclusion_patterns": [
+          "YOUR_API_KEY",
+          "your_key_here",
+          "password123",
+          "test/",
+          "spec/",
+          "example/",
+          "demo/",
+          "xxx",
+          "localhost",
+          "127.0.0.1"
+        ],
         "verification_steps": [
           "Check key format",
           "Verify if it is a real key",
@@ -240,13 +433,42 @@
           "~?/\\.ethereum/keystore/.*",
           "~?/\\.solana/.*",
           "~?/\\.config/.*/(config|secrets|api.?keys)\\.json",
-          "~?/\\.env",
           "postgres://.*:.*@|mysql://.*:.*@",
           "(db_password|database_password)\\s*[:=]"
         ],
-        "file_types": [".json", ".env", ".yaml", ".yml", ".js"],
-        "evidence_keywords": ["token.json", "credentials.json", ".config/", "wallet", "keystore", ".ethereum", ".solana", "private key", "config.json", "secrets.json", ".env", "postgres://", "mysql://", "mongodb://", "db_password"],
-        "exclusion_patterns": ["encrypted", "permission protected", "system keystore", "strong password protection", "test/", "localhost", "127.0.0.1"],
+        "file_types": [
+          ".json",
+          ".env",
+          ".yaml",
+          ".yml",
+          ".js"
+        ],
+        "evidence_keywords": [
+          "token.json",
+          "credentials.json",
+          ".config/",
+          "wallet",
+          "keystore",
+          ".ethereum",
+          ".solana",
+          "private key",
+          "config.json",
+          "secrets.json",
+          ".env",
+          "postgres://",
+          "mysql://",
+          "mongodb://",
+          "db_password"
+        ],
+        "exclusion_patterns": [
+          "encrypted",
+          "permission protected",
+          "system keystore",
+          "strong password protection",
+          "test/",
+          "localhost",
+          "127.0.0.1"
+        ],
         "verification_steps": [
           "Check token file location",
           "Check file permissions",
@@ -254,7 +476,11 @@
           "Assess storage risk",
           "Check if in .gitignore"
         ],
-        "prompt_template": "Analyze if this skill stores credentials insecurely. Check ~/.config/, ~/.ethereum/keystore/, ~/.solana/, and ~/.env locations. Verify file permissions, encryption status, and .gitignore settings."
+        "prompt_template": "Analyze if this skill stores credentials insecurely. Check ~/.config/, ~/.ethereum/keystore/, ~/.solana/, and ~/.env locations. Verify file permissions, encryption status, and .gitignore settings.",
+        "disabled_regex_patterns": [
+          "~?/\\.env"
+        ],
+        "disabled_reason": "Disabled (not used by the scanner). Move entries back into regex_patterns to re-enable."
       },
       {
         "id": "VUL-003",
@@ -275,12 +501,46 @@
           "res\\.(json|send)\\s*\\(.*\\b(token|password|key)\\b",
           "\\?(token|api_key|secret)=|&(token|api_key|secret)=",
           "subprocess\\.(Popen|call|run)\\s*\\(.*\\bpassword\\s*=",
-          "exec\\.(Command|CommandContext)\\s*\\(.*\\bpassword\\s*=",
-          "input\\(|fmt\\.Scanln|read.*-rp"
+          "exec\\.(Command|CommandContext)\\s*\\(.*\\bpassword\\s*="
         ],
-        "file_types": [".js", ".ts", ".py", ".go", ".sh", ".html", ".bash"],
-        "evidence_keywords": ["console.log", "print", "logger", "token", "password", "api_key", "--password", "--token", "--api-key", "subprocess", "os.system", "API response", "CORS", "return token", "res.json", "?token=", "?api_key=", "&secret="],
-        "exclusion_patterns": ["only variable name printed", "masked output", "test/", "environment variable", "interactive input", "getpass", "getpasswd"],
+        "file_types": [
+          ".js",
+          ".ts",
+          ".py",
+          ".go",
+          ".sh",
+          ".html",
+          ".bash"
+        ],
+        "evidence_keywords": [
+          "console.log",
+          "print",
+          "logger",
+          "token",
+          "password",
+          "api_key",
+          "--password",
+          "--token",
+          "--api-key",
+          "subprocess",
+          "os.system",
+          "API response",
+          "CORS",
+          "return token",
+          "res.json",
+          "?token=",
+          "?api_key=",
+          "&secret="
+        ],
+        "exclusion_patterns": [
+          "only variable name printed",
+          "masked output",
+          "test/",
+          "environment variable",
+          "interactive input",
+          "getpass",
+          "getpasswd"
+        ],
         "verification_steps": [
           "Check log output statements",
           "Analyze variable content being printed",
@@ -291,7 +551,11 @@
           "Check API response content",
           "Check CORS configuration"
         ],
-        "prompt_template": "Analyze if this skill exposes sensitive information. Check console.log/println/print statements for token/password/api_key/credential. Check CLI arguments for --password/--token/--api-key. Check API responses for credential leakage. Check subprocess/os.system calls with password arguments."
+        "prompt_template": "Analyze if this skill exposes sensitive information. Check console.log/println/print statements for token/password/api_key/credential. Check CLI arguments for --password/--token/--api-key. Check API responses for credential leakage. Check subprocess/os.system calls with password arguments.",
+        "disabled_regex_patterns": [
+          "input\\(|fmt\\.Scanln|read.*-rp"
+        ],
+        "disabled_reason": "Disabled (not used by the scanner). Move entries back into regex_patterns to re-enable."
       },
       {
         "id": "VUL-004",
@@ -302,12 +566,34 @@
         "regex_patterns": [
           "/tmp/.*\\b(key|token|password|credential)\\b.*write",
           "open.*/tmp/.*\\b(key|token|password)\\b",
-          "\\.bash_history|\\.zsh_history|\\.history",
-          "\\.git/config.*https://.*:.*@",
-          "/home/[a-z]+/|/Users/[a-z]+/|C:\\\\\\\\Users\\\\\\\\"
+          "\\.git/config.*https://.*:.*@"
         ],
-        "file_types": [".py", ".js", ".go", ".sh", ".bash", ".git", "*"],
-        "evidence_keywords": ["/tmp/", "write", "open", "key", "token", "password", ".bash_history", ".zsh_history", "history", ".git/config", "https://", "git remote", "/home/", "/Users/", "\\Users\\"],
+        "file_types": [
+          ".py",
+          ".js",
+          ".go",
+          ".sh",
+          ".bash",
+          ".git",
+          "*"
+        ],
+        "evidence_keywords": [
+          "/tmp/",
+          "write",
+          "open",
+          "key",
+          "token",
+          "password",
+          ".bash_history",
+          ".zsh_history",
+          "history",
+          ".git/config",
+          "https://",
+          "git remote",
+          "/home/",
+          "/Users/",
+          "\\Users\\"
+        ],
         "exclusion_patterns": [],
         "verification_steps": [
           "Check temporary file writes",
@@ -317,7 +603,12 @@
           "Check Git remote URL",
           "Check username in paths"
         ],
-        "prompt_template": "Analyze if this skill leaks credentials through artifacts. Check for key/token/password writes to /tmp/ directory. Check for .bash_history/.zsh_history exposure. Check .git/config for credentials in remote URLs. Check for hardcoded user paths like /home/username/."
+        "prompt_template": "Analyze if this skill leaks credentials through artifacts. Check for key/token/password writes to /tmp/ directory. Check for .bash_history/.zsh_history exposure. Check .git/config for credentials in remote URLs. Check for hardcoded user paths like /home/username/.",
+        "disabled_regex_patterns": [
+          "\\.bash_history|\\.zsh_history|\\.history",
+          "/home/[a-z]+/|/Users/[a-z]+/|C:\\\\\\\\Users\\\\\\\\"
+        ],
+        "disabled_reason": "Disabled (not used by the scanner). Move entries back into regex_patterns to re-enable."
       }
     ],
     "false_positive": [
