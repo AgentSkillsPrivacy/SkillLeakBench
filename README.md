@@ -108,6 +108,9 @@ Running the full pipeline requires credentials and Docker:
 ```bash
 python3 code/helper.py init                     # create code/.env, then add SKILLSMP_API_KEY / GITHUB_TOKEN
 python3 code/helper.py build                    # build the sandbox image (docker build -t skill-leakbench code/phase3_dynamic)
+#   prefer not to build? pull the prebuilt image instead:
+#   docker pull ghcr.io/agentskillsprivacy/skill-leakbench:latest
+#   docker tag  ghcr.io/agentskillsprivacy/skill-leakbench:latest skill-leakbench
 python3 code/helper.py run --skip 1             # run phases 2-4 (--skip 1 only skips re-crawling)
 
 # Verify the Phase-3 sandbox detects a leak end-to-end (Docker only — no API key, no network):
