@@ -92,6 +92,9 @@ detectors fire on the planted file.
 
 ```bash
 python3 code/helper.py build            # build the skill-leakbench image (once)
+#   or pull the prebuilt image instead of building:
+#   docker pull ghcr.io/agentskillsprivacy/skill-leakbench:latest
+#   docker tag  ghcr.io/agentskillsprivacy/skill-leakbench:latest skill-leakbench
 bash code/scripts/03_dynamic_validate.sh --self-test
 # equivalently: bash code/phase3_dynamic/test_e2e_sandbox.sh
 ```
