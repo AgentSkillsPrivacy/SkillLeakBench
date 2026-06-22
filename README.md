@@ -156,18 +156,6 @@ This study uses the following disclosure and privacy safeguards:
 4. **Aggregate reporting** — results are reported as aggregate patterns.
 5. **Anonymization** — developer identities and live credential values are removed from the release.
 
-## Citation
-
-```bibtex
-@inproceedings{skillleakbench2026,
-  title     = {How Your Credentials Are Leaked by LLM Agent Skills: An Empirical Study},
-  booktitle = {Proceedings of the 41st IEEE/ACM International Conference on Automated Software Engineering (ASE)},
-  year      = {2026}
-}
-```
-
-Dataset and code archive: Zenodo DOI [10.5281/zenodo.19367969](https://doi.org/10.5281/zenodo.19367969).
-
 ## License
 
 `SkillLeakBench` is licensed under the MIT License. See [LICENSE](LICENSE) for details.
