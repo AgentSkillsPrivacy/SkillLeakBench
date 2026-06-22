@@ -1,30 +1,39 @@
 # SkillLeakBench Pipeline Code
 
-Three-phase credential leakage detection pipeline.
+Entry point: **`helper.py`** — run with no arguments for a menu, or a subcommand
+(`doctor` / `analyze` / `build` / `run` / `status` / `clean` / `init`). `analyze` reproduces every
+reported dataset/taxonomy number offline from `data/` (no secrets, no Docker).
 
-## Phases
+## Layout
 
-| Phase | Directory | Components |
-|-------|-----------|------------|
-| 1. Collection | `phase1_collection/` | `crawler.py`, `extractor.py` |
-| 2. Static | `phase2_static/` | `scanner.py` (14 rules), `nl_analyzer.py` |
-| 3. Dynamic | `phase3_dynamic/` | `executor.py`, `monitor.py`, `Dockerfile` |
+| Path | What |
+|------|------|
+| `helper.py` | one entry point: env check, offline reproduction, image build, full pipeline |
+| `analysis/` | offline reproduction suite (`verify_dataset`, `rq1_landscape`, `rq2_taxonomy`, `remediation_status`, `popularity`, `build_dataset`) — see [`analysis/README.md`](analysis/README.md) |
+| `phase1_collection/` | `crawler.py` (SkillsMP API) + `extractor.py` |
+| `phase2_static/` | `scanner.py` (regex, `scanning_rules.json`) + `ast_analyzer.py` (tree-sitter source→sink) + `nl_analyzer.py` + `test_*.py` |
+| `phase3_dynamic/` | Docker sandbox: `entrypoint.sh`, `monitor.py`, `mock_creds.py`, `differential.py` (dual-condition logic), `run_dual.py` (driver/batch), `executor.py` (interactive) + `test_*.py`, `test_e2e_sandbox.sh` |
+| `scripts/` | `01_collect.sh` / `02_static_filter.sh` / `03_dynamic_validate.sh` / `run_all.sh` + `lib.sh` |
+| `utils/` | `config_loader.py`, `path_helper.py` |
 
-## Detection Rules (14 patterns)
+## Tests
 
-| Category | Count | Examples |
-|----------|-------|----------|
-| Malicious | 6 | RCE, credential theft, exfiltration |
-| Vulnerability | 4 | Hardcoding, insecure storage, leaks |
-| False-positive filters | 4 | Placeholders, env vars, public keys |
+```bash
+python3 -m pytest code/phase2_static/test_*.py code/phase3_dynamic/test_*.py   # or run any test_*.py directly
+```
 
-See `phase2_static/README.md` for details.
+## Phase 3 modes (`03_dynamic_validate.sh`)
 
-## Scripts (`scripts/`)
+- `--self-test` (default) — non-interactive forged-credential leak detection; needs Docker, **no API key**.
+- `--dual CANDIDATES` — agent-driven Benign/Adversarial differential (needs a valid `ANTHROPIC_API_KEY`).
+- `--interactive CANDIDATES` — human-in-the-loop sandbox menu.
 
-| Script | Purpose |
-|--------|---------|
-| `01_collect.sh` | Phase 1 |
-| `02_static_filter.sh` | Phase 2 |
-| `03_dynamic_validate.sh` | Phase 3 (Docker) |
-| `run_all.sh` | Full pipeline |
+## Detection rules
+
+10 academic patterns (4 vulnerability + 6 malicious) + 4 false-positive filters in
+`phase2_static/scanning_rules.json`; see [`phase2_static/README.md`](phase2_static/README.md).
+
+## Run artifacts
+
+Live runs write intermediate files under `code/results/` (gitignored). See
+[`results.sample/`](results.sample/) for the per-phase output formats.

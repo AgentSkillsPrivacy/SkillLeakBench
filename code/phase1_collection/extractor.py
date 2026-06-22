@@ -32,7 +32,7 @@ def _sanitize_name(name: str) -> str:
     return sanitized or "unknown"
 
 
-def extract_single(zip_path: Path, output_dir: Path) -> dict:
+def extract_single(zip_path: Path, output_dir: Path, subdir: str = "") -> dict:
     """Extract a single ZIP file to output_dir.
 
     Returns a dict with keys:
@@ -55,19 +55,40 @@ def extract_single(zip_path: Path, output_dir: Path) -> dict:
 
     try:
         with zipfile.ZipFile(zip_path, "r") as zf:
-            # Guard against path-traversal members
-            for member in zf.namelist():
-                if member.startswith("/") or ".." in member:
-                    logger.warning("Skipping unsafe path in %s: %s",
-                                   zip_path.name, member)
-                    continue
-            # Extract safe members only
+            # Extract safe members only (skip path-traversal members)
             safe_members = [
                 m for m in zf.namelist()
                 if not m.startswith("/") and ".." not in m
             ]
-            zf.extractall(dest, members=safe_members)
-            result["file_count"] = len(safe_members)
+            if subdir:
+                # Extract ONLY the skill's subdirectory: SkillsMP points at /tree/<branch>/<subdir>,
+                # and one repo can hold dozens of skills, so scoping to the subdir avoids attributing
+                # sibling skills' findings here. GitHub zipballs wrap everything in a single
+                # "<owner>-<repo>-<sha>/" top dir, which we strip.
+                target = subdir.strip("/")
+                count = 0
+                for m in safe_members:
+                    if m.endswith("/"):
+                        continue
+                    rel = m.split("/", 1)[1] if "/" in m else m   # drop the zipball top dir
+                    if rel == target or rel.startswith(target + "/"):
+                        inner = rel[len(target):].lstrip("/") or Path(rel).name
+                        out_file = dest / inner
+                        out_file.parent.mkdir(parents=True, exist_ok=True)
+                        with zf.open(m) as src, open(out_file, "wb") as dst:
+                            dst.write(src.read())
+                        count += 1
+                if count:
+                    result["file_count"] = count
+                else:
+                    # The recorded subdir is absent (the repo renamed/moved/removed this skill).
+                    # Do NOT extract the whole repo -- that pulls in dozens of unrelated sibling
+                    # skills and misattributes their findings. Skip the crawled skill instead.
+                    result["status"] = "skipped"
+                    result["error"] = f"skill subdir {target!r} not in archive (renamed/removed upstream)"
+            else:
+                zf.extractall(dest, members=safe_members)
+                result["file_count"] = len(safe_members)
     except zipfile.BadZipFile:
         result["status"] = "error"
         result["error"] = "bad zip file"
@@ -77,12 +98,18 @@ def extract_single(zip_path: Path, output_dir: Path) -> dict:
         result["error"] = str(exc)
         logger.warning("Failed to extract %s: %s", zip_path, exc)
 
+    if result["status"] == "skipped":
+        try:
+            dest.rmdir()  # leave no empty directory behind
+        except OSError:
+            pass
     return result
 
 
 def extract_all(zip_dir: str, output_dir: str,
                 skip_existing: bool = True,
-                workers: int = 4) -> None:
+                workers: int = 4,
+                subdir_map: dict = None) -> None:
     """Extract all ZIP files in *zip_dir* into *output_dir*.
 
     Each archive is extracted to: output_dir/{sanitized_name}/
@@ -120,10 +147,12 @@ def extract_all(zip_dir: str, output_dir: str,
 
     success = 0
     failed = 0
+    skipped_gone = 0
 
+    subdir_map = subdir_map or {}
     with ProcessPoolExecutor(max_workers=workers) as pool:
         futures = {
-            pool.submit(extract_single, z, out_path): z
+            pool.submit(extract_single, z, out_path, subdir_map.get(z.stem, "")): z
             for z in zips
         }
         for future in futures:
@@ -135,14 +164,18 @@ def extract_all(zip_dir: str, output_dir: str,
 
             if result["status"] == "done":
                 success += 1
+            elif result["status"] == "skipped":
+                skipped_gone += 1
+                logger.info("Skipped (skill gone upstream): %s — %s",
+                            zip_file.name, result.get("error", ""))
             else:
                 failed += 1
                 logger.warning("Failed: %s — %s",
                                zip_file.name,
                                result.get("error", "unknown"))
 
-    logger.info("Extraction complete. Success: %d, Failed: %d",
-                success, failed)
+    logger.info("Extraction complete. Success: %d, Skipped (gone upstream): %d, Failed: %d",
+                success, skipped_gone, failed)
 
 
 def main():
@@ -169,11 +202,11 @@ def main():
 
     zip_dir = args.zip_dir or config.get(
         "phase1.extractor.zip_dir",
-        "results/phase1_downloads/zips",
+        "code/results/phase1_downloads/zips",
     )
     output_dir = args.output_dir or config.get(
         "phase1.extractor.output_dir",
-        "results/phase1_downloads/repos",
+        "code/results/phase1_downloads/repos",
     )
 
     # Resolve relative paths against the project base dir
@@ -183,9 +216,24 @@ def main():
     if not Path(output_dir).is_absolute():
         output_dir = str(base / output_dir)
 
+    # Map skill_id -> skill_subdir from crawl metadata, so each archive is scoped to just its
+    # skill directory (a repo can hold dozens of skills; scoping avoids cross-skill misattribution).
+    subdir_map = {}
+    meta_file = config.get("phase1.crawler.output_file",
+                           "code/results/phase1_downloads/skills_metadata.json")
+    meta_path = Path(meta_file) if Path(meta_file).is_absolute() else base / meta_file
+    if meta_path.exists():
+        try:
+            for s in json.load(open(meta_path, encoding="utf-8")):
+                if s.get("skill_subdir"):
+                    subdir_map[str(s.get("skill_id"))] = s["skill_subdir"]
+        except Exception as exc:
+            logger.warning("Could not read skill_subdir map from %s: %s", meta_path, exc)
+
     extract_all(zip_dir, output_dir,
                 skip_existing=not args.no_skip,
-                workers=args.workers)
+                workers=args.workers,
+                subdir_map=subdir_map)
 
 
 if __name__ == "__main__":

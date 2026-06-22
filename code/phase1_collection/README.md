@@ -26,7 +26,7 @@ python3 extractor.py --config ../../config.yaml          # Extract ZIPs
 ## Output
 
 ```
-results/phase1_downloads/
+code/results/phase1_downloads/
 ├── skills_metadata.json
 ├── progress.json
 ├── zips/

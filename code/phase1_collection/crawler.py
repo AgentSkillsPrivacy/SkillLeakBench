@@ -77,7 +77,7 @@ class SkillsMPCrawler:
         # Progress tracking
         self.output_file = self.config.get(
             "phase1.crawler.output_file",
-            "results/phase1_downloads/skills_metadata.json"
+            "code/results/phase1_downloads/skills_metadata.json"
         )
         self.all_skills: List[Dict] = []
         self.exist_ids: Set[str] = set()
@@ -170,19 +170,25 @@ class SkillsMPCrawler:
                 if not skills:
                     break
 
-                # Process each skill
+                # Process each skill (respect max_limit as a HARD cap, mid-page)
+                before = new_count
                 for raw in skills:
+                    if self.max_limit and len(self.all_skills) >= self.max_limit:
+                        break
                     skill_id = str(raw.get("id", ""))
                     if skill_id and skill_id not in self.exist_ids:
                         self.exist_ids.add(skill_id)
-                        normalized = self._normalize_skill(raw)
-                        self.all_skills.append(normalized)
+                        self.all_skills.append(self._normalize_skill(raw))
                         new_count += 1
 
-                if new_count:
+                page_new = new_count - before
+                if page_new:
                     logger.info("  Page %d: %d new skills (total: %d)",
-                                page, len([s for s in skills if str(s.get("id")) not in self.exist_ids]),
-                                len(self.all_skills))
+                                page, page_new, len(self.all_skills))
+
+                # Stop crawling this character once the cap is reached.
+                if self.max_limit and len(self.all_skills) >= self.max_limit:
+                    break
 
                 # Check pagination
                 if not pagination.get("hasNext"):
@@ -206,11 +212,13 @@ class SkillsMPCrawler:
 
     def download_repos(self, metadata_file: str = None,
                        output_dir: str = None,
-                       workers: int = None) -> None:
+                       workers: int = None,
+                       limit: int = None) -> None:
         """Download skill repositories listed in a metadata JSON file.
 
-        Progress is tracked so that previously downloaded repos are skipped
-        on resume.
+        Progress is tracked so that previously downloaded repos are skipped on
+        resume. ``limit`` (default: the crawler's max_limit) caps how many skills
+        are downloaded, so a small CRAWL_LIMIT downloads only that many.
         """
         if metadata_file is None:
             metadata_file = self.output_file
@@ -222,10 +230,15 @@ class SkillsMPCrawler:
         with open(meta_path, "r", encoding="utf-8") as fh:
             skills = json.load(fh)
 
+        if limit is None:
+            limit = self.max_limit
+        if limit:
+            skills = skills[:limit]
+
         if output_dir is None:
             output_dir = self.config.get(
                 "phase1.download.output_dir",
-                "results/phase1_downloads/zips",
+                "code/results/phase1_downloads/zips",
             )
         zip_dir = self.base_dir / output_dir
         zip_dir.mkdir(parents=True, exist_ok=True)
@@ -234,13 +247,16 @@ class SkillsMPCrawler:
             workers = self.workers
 
         # Load / create progress tracker
-        progress_path = self.base_dir / "results/phase1_downloads/progress.json"
+        progress_path = self.base_dir / "code/results/phase1_downloads/progress.json"
         progress_path.parent.mkdir(parents=True, exist_ok=True)
         progress = self._load_progress(progress_path)
 
         # Filter out already-done skills
+        # Re-download if marked done but the zip is actually gone (cleaned, or a stale
+        # progress.json from a different output dir) — don't trust the recorded status alone.
         todo = [s for s in skills
-                if progress.get(s["skill_id"], {}).get("status") != "done"]
+                if progress.get(s["skill_id"], {}).get("status") != "done"
+                or not (zip_dir / f"{s['skill_id']}.zip").exists()]
         logger.info("Skills to download: %d / %d (already done: %d)",
                     len(todo), len(skills), len(skills) - len(todo))
 
@@ -320,6 +336,9 @@ class SkillsMPCrawler:
                             "zip_file": str(zip_path),
                             "size_kb": round(size_kb, 1)}
 
+                if resp.status_code == 404:
+                    # A missing repo/zipball will never become 200 — fail fast, no retries.
+                    return {"status": "failed", "reason": "HTTP 404 (repo or zipball not found)"}
                 if resp.status_code == 429:
                     wait = 2 ** attempt
                     logger.warning("Rate limited for %s, waiting %ds",
@@ -355,6 +374,25 @@ class SkillsMPCrawler:
                 return segments[0], segments[1]
         return None
 
+    @staticmethod
+    def _parse_github_url_full(url: str) -> Optional[tuple]:
+        """Return (owner, repo, branch, subdir) from a GitHub URL.
+
+        SkillsMP entries usually point at a skill *inside* a repo, e.g.
+        https://github.com/owner/repo/tree/main/skills/foo -> branch 'main',
+        subdir 'skills/foo'. branch/subdir are '' when the URL is repo-level.
+        """
+        if not url or "github.com" not in url:
+            return None
+        tail = url.rstrip("/").split("github.com/", 1)[-1].replace(".git", "")
+        seg = tail.split("/")
+        if len(seg) < 2:
+            return None
+        owner, repo, branch, subdir = seg[0], seg[1], "", ""
+        if len(seg) >= 4 and seg[2] in ("tree", "blob"):
+            branch, subdir = seg[3], "/".join(seg[4:])
+        return owner, repo, branch, subdir
+
     def _normalize_skill(self, raw: dict) -> dict:
         """Map an API record to a flat dict with our standard keys."""
         # Extract GitHub URL from various possible fields
@@ -374,6 +412,10 @@ class SkillsMPCrawler:
             ""
         )
 
+        parsed = self._parse_github_url_full(repo_url)
+        url_branch = parsed[2] if parsed else ""
+        skill_subdir = parsed[3] if parsed else ""
+
         return {
             "skill_id": str(raw.get("id", "")),
             "skill_name": raw.get("name") or raw.get("skill_name", ""),
@@ -381,7 +423,8 @@ class SkillsMPCrawler:
             "description": raw.get("description", ""),
             "author": author,
             "language": raw.get("language", ""),
-            "branch": raw.get("default_branch", "main"),
+            "branch": url_branch or raw.get("default_branch", "main"),
+            "skill_subdir": skill_subdir,
             "stars": raw.get("stars") or raw.get("stargazers_count", 0),
             "skill_url": raw.get("skillUrl") or raw.get("url", ""),
             "updated_at": raw.get("updatedAt") or raw.get("updated_at", ""),
@@ -471,15 +514,21 @@ def main():
                         help="Path to config.yaml")
     sub = parser.add_subparsers(dest="command")
 
-    sub.add_parser("metadata", help="Crawl skill metadata only")
+    md = sub.add_parser("metadata", help="Crawl skill metadata only")
+    md.add_argument("--max-limit", type=int, default=None,
+                    help="Cap total skills crawled, overriding config (0 = unlimited)")
 
     dl = sub.add_parser("download", help="Download repos from metadata file")
     dl.add_argument("--workers", type=int, default=None,
                     help="Concurrent download workers")
+    dl.add_argument("--max-limit", type=int, default=None,
+                    help="Download at most N skills (default: crawler max_limit)")
 
     all_cmd = sub.add_parser("all", help="Crawl metadata then download")
     all_cmd.add_argument("--workers", type=int, default=None,
                     help="Concurrent download workers")
+    all_cmd.add_argument("--max-limit", type=int, default=None,
+                    help="Cap total skills crawled, overriding config (0 = unlimited)")
 
     args = parser.parse_args()
 
@@ -489,6 +538,8 @@ def main():
     )
 
     crawler = SkillsMPCrawler(args.config)
+    if getattr(args, "max_limit", None) is not None:
+        crawler.max_limit = args.max_limit
 
     if args.command == "metadata":
         crawler.crawl_metadata()

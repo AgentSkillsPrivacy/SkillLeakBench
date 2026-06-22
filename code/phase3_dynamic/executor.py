@@ -421,7 +421,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         default=None,
         help=(
             "Path to Phase 2 candidates JSON file. "
-            "Defaults to results/phase2_scan/candidates.json"
+            "Defaults to code/results/phase2_scan/candidates.json"
         ),
     )
     parser.add_argument(
@@ -495,11 +495,11 @@ def main(argv: Optional[List[str]] = None) -> None:
     project_root = Path(__file__).resolve().parent.parent.parent
 
     candidates_file = args.candidates or str(
-        project_root / "results" / "phase2_scan" / "candidates.json"
+        project_root / "code" / "results" / "phase2_scan" / "candidates.json"
     )
     output_dir = args.output_dir or str(
         project_root
-        / cfg_data.get("paths", {}).get("phase3_dir", "results/phase3_validation")
+        / cfg_data.get("paths", {}).get("phase3_dir", "code/results/phase3_validation")
     )
 
     # --- Build Docker image ------------------------------------------------
