@@ -59,9 +59,9 @@ vulnerable = df[df['classification'] == 'vulnerable']
 
 ```bibtex
 @inproceedings{skillleakbench2026,
-  title={How Your Credentials Are Leaked by LLM Agent Skills: An Empirical Study},
-  author={Anonymous},
-  booktitle={International Conference on Automated Software Engineering (ASE)},
+  title={How Your Credentials Are Leaked by {LLM} Agent Skills: An Empirical Study},
+  author={Chen, Zhihao and Zhang, Ying and Liu, Yi and Deng, Gelei and Li, Yuekang and Zhang, Yanjun and Ning, Jianting and Zhang, Leo and Ma, Lei and Li, Zhiqiang},
+  booktitle={Proceedings of the 41st IEEE/ACM International Conference on Automated Software Engineering (ASE)},
   year={2026}
 }
 ```

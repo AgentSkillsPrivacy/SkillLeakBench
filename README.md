@@ -1,12 +1,14 @@
 # How Your Credentials Are Leaked by LLM Agent Skills: An Empirical Study
 
 [![ASE 2026](https://img.shields.io/badge/ASE-2026-b31b1b.svg)](https://conf.researchr.org/home/ase-2026)
+[![arXiv](https://img.shields.io/badge/arXiv-2604.03070-orange.svg)](https://arxiv.org/abs/2604.03070)
+[![dataset: HuggingFace](https://img.shields.io/badge/%F0%9F%A4%97%20dataset-HuggingFace-yellow.svg)](https://huggingface.co/datasets/AgentSkillPrivacy/SkillLeakBench)
 [![Artifact: Zenodo](https://img.shields.io/badge/artifact-Zenodo-blue.svg)](https://doi.org/10.5281/zenodo.19367969)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://opensource.org/licenses/MIT)
 
 This repository contains the credential-leakage **dataset**, **detection pipeline**, and a
-**reproducible analysis suite** introduced in our ASE 2026 paper, *How Your Credentials Are Leaked
-by LLM Agent Skills: An Empirical Study*. We collected __170,226 skills__ from
+**reproducible analysis suite** introduced in our ASE 2026 paper, [*How Your Credentials Are Leaked
+by LLM Agent Skills: An Empirical Study*](https://arxiv.org/abs/2604.03070). We collected __170,226 skills__ from
 SkillsMP, an agent-skill marketplace, and analyzed a **17,022-skill**
 sample through static secret extraction, dynamic sandbox testing with mock credentials, and
 manual classification by three security reviewers. We identified **520 affected skills** with
@@ -148,6 +150,8 @@ differential via `run_dual.py`, needs a valid `ANTHROPIC_API_KEY`); and `--inter
 `data/issues.csv` holds one row per security issue (skill, pattern, academic code, severity);
 `data/skills_dataset.csv` aggregates them per case. Releases are de-identified (developer GitHub
 usernames removed) and exclude live credential values. See [`data/README.md`](data/README.md).
+
+The CSVs in `data/` are also published on Hugging Face at [`AgentSkillPrivacy/SkillLeakBench`](https://huggingface.co/datasets/AgentSkillPrivacy/SkillLeakBench) (loadable via the 🤗 `datasets` library).
 
 ## Ethics
 
